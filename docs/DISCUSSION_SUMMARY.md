@@ -8,7 +8,9 @@ The existing Angular `audio-record` app reads English song lines and Russian tra
 - **Shadow and Repeat** plays a real song phrase with subtitles, stops playback while the learner repeats, and records progress with word-level feedback.
 - **Karaoke** plays the song and subtitles while the learner speaks or sings along, then shows errors by line.
 - People search the server catalog by title while online and download the recording and timed subtitles. Both practice modes and progress should work offline once the required files and speech model are present.
+- Each song has one downloadable media file. Song details include its URL and timed subtitles. The client downloads the whole file and seeks in the local copy. V1 accepts audio. The same media descriptor can support video later.
 - Users can upload recordings to the server. Completed eligible uploads appear in the catalog for everyone. Discogs is the chosen source for online album and genre enrichment.
+- Uploading and managing an upload require Google sign-in in v1. Browsing and offline practice remain public.
 - Automatic subtitle lookup in v1 uses title and metadata. If matching fails, ask the uploader to enter or correct the song details. If it still fails, offer an SRT upload with a format tip. There is no timing preview step in this workflow.
 - The SRT fallback belongs to the server upload flow. There is no separate local LRC import workflow.
 

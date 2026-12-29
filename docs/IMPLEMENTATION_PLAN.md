@@ -8,67 +8,39 @@ Ship a mobile-friendly Vue app that lets learners download a song, practice spea
 
 | Area | Choice |
 | --- | --- |
-| Web | Vue 3, TypeScript, Vite, Vue Router, and a service worker for offline use |
-| API and processing | Python, FastAPI, Pydantic, and a separate worker that claims upload jobs from PostgreSQL |
-| Data | PostgreSQL, SQLAlchemy, and Alembic for catalog records, upload jobs, and subtitle cues |
-| Media | A persistent server volume for audio, IndexedDB for offline progress and download metadata, and a service worker cache with support for audio range requests |
+| Web | Vue 3, TypeScript, Vite, Vue Router, and a service worker |
+| API | Python, FastAPI, Pydantic, OpenAPI-generated browser types, and Google sign-in for uploaders |
+| Data and processing | PostgreSQL, SQLAlchemy, Alembic, and a separate worker that claims upload jobs |
+| Media and offline storage | Persistent server volume for song files, IndexedDB for completed downloads and progress, and a service worker cache for the app shell and recognition assets |
 | Speech | Benchmark sherpa-onnx WebAssembly with an English model in a Web Worker |
 | Delivery | Nx targets, Vitest, Playwright, pytest, CI, and Docker Compose behind HTTPS on the VPS |
 
 ## Build order
 
-### 1. Prove the audio flow on phones
+The repository starts with the Vue workspace. The backend, storage schema, and feature contracts in this plan are proposed implementation targets. Each step's linked document describes the requirements and verification.
 
-- Use one prepared song or section with permission to distribute the recording and subtitles.
-- On a physical iPhone and Android phone, verify playback and microphone capture together with and without headphones. Measure whether the recognizer hears the learner or the singer. Try both speaking and singing along.
-- Measure download size, memory use, and scoring latency for the local model in airplane mode. If karaoke recognition is unreliable, keep that limitation visible and prioritize the offline Shadow and Repeat release while improving karaoke scoring.
+| Step | Module | Depends on | Complete when |
+| --- | --- | --- | --- |
+| 1 | [Phone audio and speech spike](implementation/01-audio-spike.md) | Existing web scaffold and a permitted sample | The iPhone and Android results support a release decision for each practice mode |
+| 2A | [Catalog API and media](implementation/02-catalog-and-offline.md#2a-catalog-api-and-media) | Shared catalog contract | Seeded songs can be found, opened, and downloaded through the API |
+| 2B | [Offline downloads](implementation/02-catalog-and-offline.md#2b-offline-downloads) | 2A and the speech runtime and model selected in step 1 | The installed PWA opens, seeks, and recovers a downloaded lesson in airplane mode |
+| 3 | [Shadow and Repeat](implementation/03-practice.md#3-shadow-and-repeat) | Step 1 and 2B | One complete cue can be played, repeated, scored, retried, and resumed offline |
+| 4 | [Karaoke](implementation/03-practice.md#4-karaoke) | Step 3 and the karaoke decision from step 1 | A session produces per-cue results on phones with the app open |
+| 5A | [Sign-in, upload API, and worker](implementation/04-uploads.md#5a-upload-api-and-worker) | 2A and shared publication rules | Signed-in users can submit audio and the worker can process it through matching or subtitle fallback |
+| 5B | [Upload screens and catalog publication](implementation/04-uploads.md#5b-upload-screens-and-catalog-publication) | 5A | A user can publish a playable upload, recover from a subtitle error, and withdraw the upload |
+| 6 | [Verification and deployment](implementation/05-release.md) | 2B, 3, 5B, and the step 4 release decision | CI passes and the HTTPS demo supports the release flows |
 
-### 2. Ship the catalog and offline downloads
+Settle shared payloads before splitting API and browser implementation. Step 2A can start during the phone spike. Steps 3 and 5A can proceed in parallel once their dependencies are ready. If phone results make karaoke scoring unreliable, prioritize releasing Shadow and Repeat and keep the karaoke limitation visible.
 
-- Seed a few prepared songs. Each entry has a stable ID, title, artist, album, genres, duration, version, audio file, and cues with text, start time, and end time.
-- Serve catalog search, package details, and audio from FastAPI. Search title and artist and filter by album or genre.
-- Download the song, cues, and English model while online. Reuse the model across songs, report interrupted downloads, and show **Ready offline** only when the required files are present. Support removing downloads and recovering if browser storage was cleared.
-- Close the browser, enable airplane mode, reopen the app, and verify that the installed PWA can load a downloaded lesson, seek within the audio, and resume progress.
+## Implementation references
 
-### 3. Build Shadow and Repeat
+- [Main interfaces and storage](implementation/CONTRACTS.md)
+- [Skills, agent roles, and model selection](implementation/WORKFLOW.md)
+- [Repository conventions and local checks](CONVENTIONS.md)
 
-- Play the original recording between the cue start and end while showing subtitles. Stop playback, keep the subtitle visible, and open the mic for the learner to repeat it.
-- Compare the transcript with the expected phrase by word. Distinguish missing, unexpected, and different words. Offer retry, replay, and skip. Treat silence or unusable audio as a retry state.
-- Save attempts and the current cue locally. Describe the result as word matching.
-
-### 4. Build Karaoke
-
-- Play the original track continuously, highlight the active cue, and capture the learner's microphone during playback.
-- Associate transcripts with cue time windows and show line-by-line results after the session. Let the learner repeat a difficult cue in Shadow and Repeat.
-- Verify scoring with headphones and record mobile limitations. Both modes should be usable offline with the app open. Locked-screen scoring is outside v1.
-
-### 5. Publish user uploads to the shared catalog
-
-1. Upload the audio to FastAPI, save it to the server, and record its status. Read title, artist, album, genre, and duration from the file when available. Ask the uploader to confirm permission to share the recording and subtitles publicly and for offline download.
-2. Use authenticated Discogs Database Search from the worker to enrich release metadata. Search by track and artist, use album when available, and inspect the release tracklist before attaching an album, genre, style, or year. Keep the Discogs release ID and source link. Show linked Discogs attribution and honor the API freshness and storage terms. Use uploader-supplied metadata in offline packages.
-3. Match timed subtitles by title and artist, then album or version and duration. Search prepared catalog entries first. Any external lyrics source must permit the intended sharing and offline use. Attach a clear match automatically. If there is no clear match, ask the uploader to correct or enter title and artist, with optional album or version, and retry against the existing upload. No preview step.
-4. If matching still fails, offer an `.srt` upload and explain that each cue should contain one phrase with start and end timestamps timed to their recording. Validate syntax, cue order, and times against audio duration. Report errors by cue number.
-5. Publish the playable entry to the shared catalog when the recording, subtitles, and sharing permissions are in place. Pending or failed uploads should stay out of public search. Provide a way to withdraw an upload from the catalog.
-
-Suggested subtitle upload copy
-
-> We couldn’t find timed subtitles for this recording. Upload an `.srt` file timed to your audio. Use one phrase per cue and include when it starts and ends.
-
-```srt
-1
-00:00:12,500 --> 00:00:15,200
-I’ll meet you by the station.
-```
-
-### 6. Verify and deploy
-
-- Exercise the job flow for clear matches, ambiguous metadata, invalid SRT, worker retry, and public visibility only after successful processing.
-- Add a Playwright flow using a predictable test transcript. Verify real microphone behavior separately on phones.
-- Deploy frontend, API, worker, database, and persistent media behind HTTPS. Include the live demo, local setup, and an airplane-mode walkthrough in the README.
-
-## References
+## Technical references
 
 - [Discogs Database Search](https://www.discogs.com/developers/#page:database,header:database-search)
 - [Discogs API terms](https://support.discogs.com/hc/en-us/articles/360009334593-API-Terms-of-Use)
 - [sherpa-onnx WebAssembly demos](https://k2-fsa.github.io/sherpa/onnx/wasm/hf-spaces.html)
-- [Service worker media range requests](https://web.dev/articles/sw-range-requests)
+- [Google ID token verification](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)
