@@ -1,0 +1,49 @@
+# Repository conventions
+
+The [implementation plan](IMPLEMENTATION_PLAN.md) owns release scope and build
+order. [AGENTS.md](../AGENTS.md) owns code and review rules.
+
+## Workspace boundaries
+
+- `apps/web` holds the Vue application. Group code by feature, then by
+  responsibility, for example `src/catalog/components/song-card/SongCard.vue`.
+  Use `composables/` for reusable Vue state and `useSomething` for composable names.
+- The planned FastAPI app owns request validation with Pydantic, PostgreSQL
+  access, and upload processing. Keep credentials, database access, and server
+  dependencies out of browser bundles.
+- Use the API's OpenAPI schema as the source for browser API types. Keep generated
+  types separate from handwritten code.
+- Keep browser persistence, speech recognition, and HTTP calls outside Vue
+  presentation components. Treat server catalog data and device progress as
+  separate sources of truth. Show a download as ready after persistence succeeds.
+- Keep local secrets in ignored environment files. Use synthetic values in
+  checked-in examples and a separate database for integration tests.
+
+## Specifications
+
+Keep product requirements and verification in the relevant feature document
+as the app grows. Use short, active sentences and one instruction per sentence,
+following the ASD-STE100 style used in Filecab. Use **Purpose**, **Requirements**,
+and **Verification** headings in feature specs. Record assumptions as open until
+verified. Keep investigation notes in the conversation summary and resulting
+requirements in the implementation plan or feature specs.
+
+## Formatting
+
+Use two spaces for web files, single quotes, semicolons, trailing commas, LF
+line endings, and a Prettier print width of 100. Use four spaces for Python.
+Exclude generated files, build output, caches, lockfiles, and local environment
+files from formatting.
+
+## Local checks
+
+| Check | Command |
+| --- | --- |
+| Web lint | `npm exec nx -- lint @audio-practice/web` |
+| Web unit tests | `npm exec nx -- test @audio-practice/web` |
+| Production build | `npm exec nx -- build @audio-practice/web` |
+| Browser tests | `npm exec nx -- e2e @audio-practice/web-e2e` after installing Playwright browsers |
+
+Add API and database checks when the backend is in place. Run integration tests
+against a dedicated test database. Keep real-device microphone and airplane-mode
+checks separate from simulated browser tests.
