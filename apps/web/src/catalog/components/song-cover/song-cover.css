@@ -1,0 +1,55 @@
+.song-cover {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--cover-size, 3.25rem);
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--practice-tint);
+  color: var(--practice-accent);
+  border-radius: var(--cover-radius, 0.75rem);
+
+  & img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  &[data-art='mountains'] {
+    background: radial-gradient(circle at 74% 28%, #ffe4ad 0 10%, transparent 11%), #a7b29e;
+    position: relative;
+
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
+
+    &::before {
+      background: #d99a70;
+      clip-path: polygon(0 67%, 54% 28%, 100% 60%, 100% 100%, 0 100%);
+    }
+
+    &::after {
+      background: #24383e;
+      clip-path: polygon(0 82%, 25% 52%, 69% 81%, 100% 56%, 100% 100%, 0 100%);
+    }
+  }
+
+  &[data-art='circles'] {
+    background:
+      radial-gradient(circle at 15% 86%, #e2b38c 0 36%, transparent 37%),
+      radial-gradient(circle at 59% 38%, #76a8a3 0 40%, transparent 41%), #30474e;
+  }
+
+  &[data-art='lantern'] {
+    background: radial-gradient(
+      circle at center,
+      #f2bf99 0 23%,
+      #a37d79 24% 38%,
+      #69627b 39% 54%,
+      #332a51 55%
+    );
+  }
+}

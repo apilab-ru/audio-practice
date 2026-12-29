@@ -1,5 +1,8 @@
 {
   "name": "@audio-practice/web",
   "version": "0.0.1",
-  "private": true
+  "private": true,
+  "dependencies": {
+    "vue-router": "^4.6.5"
+  }
 }

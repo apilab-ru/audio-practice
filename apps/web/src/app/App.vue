@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import NxWelcome from './NxWelcome.vue';
+import { RouterView } from 'vue-router';
 </script>
 
 <template>
-  <NxWelcome title="@audio-practice/web" />
+  <RouterView />
 </template>
-

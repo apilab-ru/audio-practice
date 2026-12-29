@@ -1,0 +1,65 @@
+:root {
+  --practice-page-width: 38rem;
+  --practice-bg: #f5f7f4;
+  --practice-surface: #fff;
+  --practice-border: #d5e0d9;
+  --practice-ink: #172822;
+  --practice-muted: #54675f;
+  --practice-accent: #147158;
+  --practice-tint: #e2f2e9;
+}
+
+body:has(.practice-page) {
+  background: var(--practice-bg);
+}
+
+.practice-page {
+  width: min(100%, var(--practice-page-width));
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding: max(1.5rem, env(safe-area-inset-top)) clamp(1rem, 4.6vw, 1.5rem) 1.5rem;
+  color: var(--practice-ink);
+
+  & h1 {
+    font-size: clamp(1.5rem, 6.2vw, 1.85rem);
+    line-height: 1.18;
+    letter-spacing: -0.025em;
+    font-weight: 750;
+  }
+
+  & h2 {
+    font-size: 1.06rem;
+    line-height: 1.25;
+    font-weight: 750;
+  }
+}
+
+.practice-page :focus-visible,
+.catalog-navigation :focus-visible {
+  outline: 2px solid var(--practice-accent);
+  outline-offset: 3px;
+}
+
+.practice-panel {
+  border: 1px solid var(--practice-border);
+  border-radius: 1rem;
+  padding: 0.85rem;
+  background: var(--practice-surface);
+}
+
+.practice-button {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.625rem;
+  border: 1px solid var(--practice-border);
+  border-radius: 0.7rem;
+  padding: 0.5rem 0.9rem;
+  background: var(--practice-surface);
+  font-weight: 700;
+
+  &:hover {
+    background: var(--practice-tint);
+  }
+}

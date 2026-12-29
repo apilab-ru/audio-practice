@@ -1,0 +1,10 @@
+.app-icon {
+  display: inline-block;
+  flex: none;
+  width: var(--icon-size, 1.25rem);
+  height: var(--icon-size, 1.25rem);
+  background-color: currentColor;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}

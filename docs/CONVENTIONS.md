@@ -35,11 +35,17 @@ line endings, and a Prettier print width of 100. Use four spaces for Python.
 Exclude generated files, build output, caches, lockfiles, and local environment
 files from formatting.
 
+In Vue templates, Prettier uses `htmlWhitespaceSensitivity: "ignore"` to
+wrap mixed text and tags without breaking the brackets away from their tags.
+Keep label text and its input on separate lines. Prettier owns Vue formatting.
+
 ## Local checks
 
 | Check | Command |
 | --- | --- |
-| Web lint | `npm exec nx -- lint @audio-practice/web` |
+| Format the workspace | `npm run format` |
+| Lint | `npm run lint` |
+| Lint with automatic fixes | `npm run lint:fix` |
 | Web unit tests | `npm exec nx -- test @audio-practice/web` |
 | Production build | `npm exec nx -- build @audio-practice/web` |
 | Browser tests | `npm exec nx -- e2e @audio-practice/web-e2e` after installing Playwright browsers |

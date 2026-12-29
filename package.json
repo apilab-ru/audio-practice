@@ -2,7 +2,11 @@
   "name": "@audio-practice/source",
   "version": "0.0.0",
   "license": "MIT",
-  "scripts": {},
+  "scripts": {
+    "format": "prettier --write .",
+    "lint": "nx run-many -t lint",
+    "lint:fix": "nx run-many -t lint --fix --skip-nx-cache"
+  },
   "private": true,
   "dependencies": {
     "vue": "^3.5.13"

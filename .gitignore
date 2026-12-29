@@ -58,3 +58,6 @@ test-output
 .venv/
 __pycache__/
 .pytest_cache/
+
+# Private spike inputs and locally downloaded recognition assets
+/apps/web/public/spike-model/

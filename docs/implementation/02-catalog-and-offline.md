@@ -16,12 +16,19 @@ Serve prepared lessons through the same public contract that published uploads w
 - Expose only published songs through catalog, detail, and media routes. Keep those routes public.
 - Generate browser API types from the FastAPI OpenAPI schema.
 
+### Frontend preview
+
+- Use the supplied mobile mockups and SVG icons for the catalog and song detail.
+- Provide searchable sample metadata until the catalog API is available. Filter by genre and album. Preserve the filters when returning from song detail.
+- Reserve the Downloads and Uploads navigation items for their implementation steps. Show their unavailable state in the preview.
+
 ### Verification
 
 - Test title and artist search and album and genre filters with seeded catalog records.
 - Change a genre label and verify that its filter key still finds the same songs.
 - Fetch song details and verify that the cues correspond to the linked recording.
 - Fetch the media URL and verify the response status, content type, and complete file.
+- In the frontend preview, filter the catalog, open a result, and return with the same filters.
 
 ## 2B. Offline downloads
 

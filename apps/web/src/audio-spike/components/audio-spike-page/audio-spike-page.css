@@ -1,0 +1,121 @@
+.spike-page {
+  width: min(100%, 50rem);
+  margin-inline: auto;
+  padding: 2rem 1rem 3rem;
+  color: #152438;
+}
+
+.spike-header {
+  margin-block-end: 1.5rem;
+
+  & h1 {
+    font-size: clamp(1.8rem, 6vw, 2.5rem);
+    font-weight: 750;
+  }
+}
+
+.spike-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.8rem;
+  border: 1px solid #d6dde6;
+  border-radius: 0.75rem;
+  padding: 1rem;
+  margin-block-end: 1rem;
+
+  & h2 {
+    font-size: 1.2rem;
+    font-weight: 700;
+  }
+
+  & label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.3rem;
+    min-width: 0;
+    max-width: 100%;
+    font-weight: 600;
+  }
+
+  & input,
+  & select {
+    min-width: 0;
+    width: 100%;
+  }
+
+  & input,
+  & select,
+  & button {
+    max-width: 100%;
+    min-height: 2.75rem;
+    font: inherit;
+  }
+
+  & select,
+  & button {
+    border: 1px solid #7890a8;
+    border-radius: 0.4rem;
+    padding: 0.4rem 0.65rem;
+    background: #f3f7fc;
+  }
+
+  & button {
+    width: fit-content;
+    color: #112d50;
+  }
+
+  & button:disabled {
+    color: #536174;
+    opacity: 0.75;
+  }
+
+  & :focus-visible {
+    outline: 2px solid #1f62a6;
+    outline-offset: 2px;
+  }
+
+  & [role='alert'] {
+    color: #9a1d1d;
+  }
+}
+
+.spike-fields,
+.spike-actions,
+.spike-track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.spike-track {
+  overflow-wrap: anywhere;
+
+  & div {
+    min-width: 0;
+  }
+
+  & img {
+    width: 4rem;
+    height: 4rem;
+    border-radius: 0.4rem;
+    object-fit: cover;
+  }
+
+  & audio {
+    display: none;
+  }
+}
+
+.spike-results {
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  & li {
+    border-inline-start: 3px solid #637f9e;
+    padding-inline-start: 0.7rem;
+  }
+}
