@@ -31,14 +31,6 @@
   }
 }
 
-.shadow-practice-phrase {
-  font-size: clamp(1.3rem, 6vw, 1.7rem);
-  line-height: 1.3;
-  font-weight: 700;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
-
 .shadow-practice-status,
 .shadow-practice-note {
   color: var(--practice-muted);

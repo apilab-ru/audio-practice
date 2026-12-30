@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { AppIcon } from '../../../shared/components/app-icon';
+import { SpokenPhrase } from '../../components/spoken-phrase';
 import { WordResults } from '../../components/word-results';
 import { useShadowPractice, type PracticePhase } from '../../composables/use-shadow-practice';
 
@@ -34,6 +35,7 @@ const {
   progressSaved,
   cueAttempts,
   latestAttempt,
+  spokenWords,
   prepareRecognizer,
   practice,
   finish,
@@ -81,7 +83,7 @@ watch(phase, async (): Promise<void> => {
 
       <section class="practice-panel shadow-practice-panel" aria-labelledby="phrase-heading">
         <h2 id="phrase-heading">Phrase {{ cueIndex + 1 }} of {{ cues.length }}</h2>
-        <p class="shadow-practice-phrase">{{ cue.text }}</p>
+        <SpokenPhrase :text="cue.text" :words="spokenWords" />
         <p class="shadow-practice-status" role="status">{{ STATUS[phase] }}</p>
         <p v-if="problem" role="alert">{{ problem }}</p>
 

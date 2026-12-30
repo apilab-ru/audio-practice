@@ -29,7 +29,7 @@ const contentTypes: Record<string, string> = {
   '.webmanifest': 'application/manifest+json',
 };
 
-// Replaces the speech model. Each phrase takes the next transcript from the test server.
+// Replaces the speech model. It hears whatever the test server currently reports.
 const PREDICTABLE_RECOGNIZER = `
 self.onmessage = async ({ data }) => {
   if (data.type === 'prepare') {
@@ -47,8 +47,12 @@ interface MicrophoneLog {
   setLevel: (level: number) => void;
 }
 
+interface SpokenText {
+  heard: string;
+}
+
 /** Serve the production app, one lesson, and the predictable recognizer. */
-async function startServer(transcripts: string[]): Promise<{ server: Server; origin: string }> {
+async function startServer(speech: SpokenText): Promise<{ server: Server; origin: string }> {
   const audio = await readFile(join(workspaceRoot, 'apps/api/demo/morning-train.mp3'));
   const server = createServer(async (request, response): Promise<void> => {
     const path = new URL(request.url ?? '/', 'http://localhost').pathname;
@@ -60,7 +64,7 @@ async function startServer(transcripts: string[]): Promise<{ server: Server; ori
     } else if (path === '/speech-recognizer.js') {
       response.writeHead(200, { 'Content-Type': 'text/javascript' }).end(PREDICTABLE_RECOGNIZER);
     } else if (path === '/test/transcript') {
-      response.writeHead(200, { 'Content-Type': 'text/plain' }).end(transcripts.shift() ?? '');
+      response.writeHead(200, { 'Content-Type': 'text/plain' }).end(speech.heard);
     } else {
       const asset = path === '/' ? '/index.html' : path;
 
@@ -152,11 +156,8 @@ async function openPractice(page: Page, origin: string): Promise<void> {
 }
 
 test('scores phrases, offers retry, replay and skip, and restores progress', async ({ page }) => {
-  const { server, origin } = await startServer([
-    'THE MORNING TRAIN IS WAITING',
-    'MORNING BRAIN IS NOW WAITING',
-    '',
-  ]);
+  const speech = { heard: 'THE MORNING TRAIN IS WAITING' };
+  const { server, origin } = await startServer(speech);
 
   try {
     await replaceMicrophone(page);
@@ -177,6 +178,7 @@ test('scores phrases, offers retry, replay and skip, and restores progress', asy
     await expect(page.getByText('5 of 5 words matched')).toBeVisible();
     expect(await readLog(page, (log) => log.openTracks())).toBe(0);
 
+    speech.heard = 'MORNING BRAIN IS NOW WAITING';
     await page.getByRole('button', { name: 'Try again' }).click();
     await ok.click();
     await expect(page.getByText('3 of 5 words matched')).toBeVisible();
@@ -190,6 +192,7 @@ test('scores phrases, offers retry, replay and skip, and restores progress', asy
     ]);
     await expect(page.getByText('Attempts for this phrase: 2.')).toBeVisible();
 
+    speech.heard = '';
     await page.getByRole('button', { name: 'Replay phrase' }).click();
     await expect(page.getByRole('status')).toHaveText('Listen…');
     await ok.click();
@@ -198,12 +201,59 @@ test('scores phrases, offers retry, replay and skip, and restores progress', asy
 
     await page.getByRole('button', { name: 'Skip' }).click();
     await expect(page.getByText('We have time to find a seat.')).toBeVisible();
+    await expect(page.getByRole('status')).toHaveText('Listen…');
+    await expect(ok).toBeVisible();
+    const position = (await readLog(page, (log) => log.positions)).at(-1);
+    expect(position).toBeGreaterThan(3.9);
+    expect(position).toBeLessThan(4.5);
     await expect.poll(() => readStoredCue(page)).toBe('2');
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Phrase 2 of 2' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Listen and repeat' })).toBeEnabled();
+
+    speech.heard = 'THE MORNING TRAIN IS WAITING';
     await page.getByRole('button', { name: 'Start from the first phrase' }).click();
-    await expect(page.getByText('3 of 5 words matched')).toBeVisible();
-    await expect(page.getByText('Attempts for this phrase: 2.')).toBeVisible();
+    await expect(page.getByRole('status')).toHaveText('Listen…');
+    await ok.click();
+    await expect(page.getByText('5 of 5 words matched')).toBeVisible();
+    await expect(page.getByText('Attempts for this phrase: 3.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Next phrase' }).click();
+    await expect(page.getByRole('heading', { name: 'Phrase 2 of 2' })).toBeVisible();
+    await expect(page.getByRole('status')).toHaveText('Listen…');
+    await expect(ok).toBeVisible();
+  } finally {
+    server.close();
+  }
+});
+
+test('highlights the words of the phrase while the learner repeats them', async ({ page }) => {
+  const speech = { heard: 'THE MORNING' };
+  const { server, origin } = await startServer(speech);
+
+  try {
+    await replaceMicrophone(page);
+    await openPractice(page, origin);
+    const highlighted = page.locator('.spoken-phrase-matched');
+    const status = page.getByRole('status');
+
+    await page.getByRole('button', { name: 'Listen and repeat' }).click();
+    await expect(status).toHaveText('Listen…');
+    await expect(highlighted).toHaveCount(0);
+    await expect(highlighted).toHaveText(['The', 'morning']);
+    await expect(status).toHaveText(/^Your turn/);
+
+    speech.heard = 'THE MORNING BRAIN IS WAITING';
+    await expect(highlighted).toHaveText(['The', 'morning', 'is', 'waiting.']);
+    await expect(status).toHaveText(/^Your turn/);
+
+    await page.getByRole('button', { name: 'OK' }).click();
+    await expect(page.getByText('4 of 5 words matched')).toBeVisible();
+    await expect(highlighted).toHaveText(['The', 'morning', 'is', 'waiting.']);
+
+    await page.getByRole('button', { name: 'Replay phrase' }).click();
+    await expect(status).toHaveText('Listen…');
+    await expect(highlighted).toHaveCount(0);
   } finally {
     server.close();
   }
@@ -212,7 +262,7 @@ test('scores phrases, offers retry, replay and skip, and restores progress', asy
 test('finishes after the learner stops speaking and closes the microphone on leaving', async ({
   page,
 }) => {
-  const { server, origin } = await startServer(['THE MORNING TRAIN IS WAITING']);
+  const { server, origin } = await startServer({ heard: 'THE MORNING TRAIN IS WAITING' });
 
   try {
     await replaceMicrophone(page);
@@ -235,7 +285,7 @@ test('finishes after the learner stops speaking and closes the microphone on lea
 });
 
 test('explains a blocked microphone and allows another try', async ({ page }) => {
-  const { server, origin } = await startServer([]);
+  const { server, origin } = await startServer({ heard: '' });
 
   try {
     await page.addInitScript((): void => {

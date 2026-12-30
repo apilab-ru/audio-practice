@@ -12,7 +12,9 @@ Let the learner listen to a phrase, repeat it, and see which words the app recog
 - Stop playback before opening the microphone. Keep the subtitle visible during the attempt.
 - Let the learner repeat the full phrase at their own pace. Keep recording past the original cue duration if the learner is still speaking or pauses briefly between words.
 - Finish recording when the app detects the end of the learner's utterance or the learner presses **OK**. Show **OK** throughout the recording.
+- Highlight each word of the phrase after the app recognizes it while the learner repeats. Keep the matched words highlighted in the result. Clear the highlights before the next attempt. Stop the live highlights for a phrase if the device recognizes too slowly, and still show the result.
 - Compare the transcript with the expected phrase. Distinguish missing, unexpected, and different words. Describe the result as word matching.
+- Start the next phrase at once when the learner selects **Next phrase** or **Skip**. Start the first phrase at once when the learner returns to it. After a reload, wait for a tap because browsers block automatic playback.
 - Offer retry, replay, and skip. Treat silence or unusable audio as a retry state.
 - Save attempts and the current cue on the device. Support the entire flow with a downloaded lesson and the app open.
 
@@ -28,6 +30,7 @@ Practice always plays the saved copy of a lesson. This gives online and offline 
 ### Verification
 
 - Use a predictable transcript to test a match, each mismatch type, silence, retry, replay, and skip.
+- Repeat part of a phrase and verify that only the recognized words are highlighted before the recording ends.
 - Confirm that microphone capture begins after playback stops and that a reload restores the saved cue and attempts.
 - Repeat a phrase more slowly than the original cue and pause briefly between words. Verify that recording captures the full response before scoring.
 - Press **OK** before automatic completion and verify that the app stops recording and scores the audio captured so far.

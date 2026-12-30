@@ -4,10 +4,12 @@ import type { OfflineLesson } from '../../offline/models/offline-lesson';
 import { createMicrophone, type Microphone } from '../../speech/microphone';
 import { createSpeechRecognizer } from '../../speech/speech-recognizer';
 import { playCue } from '../audio/cue-player';
-import { recordPhrase } from '../audio/phrase-recorder';
+import { recordPhrase, type PhraseRecording } from '../audio/phrase-recorder';
 import type { PracticeAttempt } from '../models/practice-attempt';
-import { matchWords } from '../models/word-match';
+import { matchWords, type WordResult } from '../models/word-match';
 import { loadProgress, saveAttempt, saveCurrentCue } from '../storage/practice-progress';
+
+const LIVE_DECODE_LIMIT_MS = 1_000;
 
 export type LessonState = 'loading' | 'ready' | 'missing';
 export type RecognizerState = 'loading' | 'ready' | 'failed';
@@ -36,6 +38,7 @@ interface ShadowPractice {
   progressSaved: Ref<boolean>;
   cueAttempts: ComputedRef<PracticeAttempt[]>;
   latestAttempt: ComputedRef<PracticeAttempt | undefined>;
+  spokenWords: ComputedRef<WordResult[]>;
   prepareRecognizer: () => Promise<void>;
   practice: (withPlayback: boolean) => Promise<void>;
   finish: () => void;
@@ -66,6 +69,12 @@ export function useShadowPractice(
   const isLastCue = computed(() => cueIndex.value >= cues.value.length - 1);
   const cueAttempts = computed(() => attempts.value.filter(({ cueId }) => cueId === cue.value?.id));
   const latestAttempt = computed(() => cueAttempts.value.at(-1));
+  const liveWords = ref<WordResult[]>([]);
+  const spokenWords = computed(() => {
+    if (phase.value === 'result') return latestAttempt.value?.words ?? [];
+
+    return phase.value === 'recording' || phase.value === 'checking' ? liveWords.value : [];
+  });
 
   const recognizer = createSpeechRecognizer();
   let microphone: Microphone | undefined;
@@ -133,6 +142,32 @@ export function useShadowPractice(
     finishRecording = undefined;
   }
 
+  /** Match the words heard so far. Skip updates that a slow device cannot keep up with. */
+  function followWords(phrase: string, signal: AbortSignal): (recording: PhraseRecording) => void {
+    let busy = false;
+    let fastEnough = true;
+
+    return async ({ samples, sampleRate }): Promise<void> => {
+      if (busy || !fastEnough) return;
+
+      busy = true;
+      const startedAt = performance.now();
+
+      try {
+        const { text } = await recognizer.recognize(samples, sampleRate);
+
+        if (!signal.aborted) liveWords.value = matchWords(phrase, text);
+
+        fastEnough = performance.now() - startedAt < LIVE_DECODE_LIMIT_MS;
+      } catch {
+        // The full recording is still checked at the end.
+        fastEnough = false;
+      } finally {
+        busy = false;
+      }
+    };
+  }
+
   /** Record a phrase, with the original played first when requested. Call this during a tap. */
   async function practice(withPlayback: boolean): Promise<void> {
     const target = cue.value;
@@ -144,6 +179,7 @@ export function useShadowPractice(
     const { signal } = current;
     round = current;
     problem.value = '';
+    liveWords.value = [];
 
     try {
       microphone ??= createMicrophone();
@@ -155,9 +191,12 @@ export function useShadowPractice(
       }
 
       phase.value = 'opening';
-      const { samples, sampleRate } = await recordPhrase(microphone, signal, (finish): void => {
-        finishRecording = finish;
-        phase.value = 'recording';
+      const { samples, sampleRate } = await recordPhrase(microphone, signal, {
+        started: (finish): void => {
+          finishRecording = finish;
+          phase.value = 'recording';
+        },
+        progressed: followWords(target.text, signal),
       });
       signal.throwIfAborted();
       finishRecording = undefined;
@@ -197,7 +236,7 @@ export function useShadowPractice(
     finishRecording?.();
   }
 
-  /** Move to another cue and remember it. */
+  /** Move to another cue, remember it and start it at once. Call this during a tap. */
   function openCue(index: number): void {
     const target = cues.value[index];
 
@@ -208,6 +247,8 @@ export function useShadowPractice(
     cueIndex.value = index;
     phase.value = latestAttempt.value ? 'result' : 'ready';
     void store(saveCurrentCue(songId, target.id));
+
+    if (recognizerState.value === 'ready') void practice(true);
   }
 
   /** Release the microphone when the page is hidden, because phones stop capture there. */
@@ -249,6 +290,7 @@ export function useShadowPractice(
     progressSaved,
     cueAttempts,
     latestAttempt,
+    spokenWords,
     prepareRecognizer,
     practice,
     finish,

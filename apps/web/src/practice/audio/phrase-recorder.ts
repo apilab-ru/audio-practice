@@ -4,12 +4,20 @@ import { createFinishDetector, measureLevel } from './finish-detector';
 const LEVEL_FRAME_MS = 30;
 const SILENCE_LIMIT_MS = 10_000;
 const RECORDING_LIMIT_MS = 45_000;
+const PROGRESS_INTERVAL_MS = 500;
 
 type Samples = Float32Array<ArrayBuffer>;
 
 export interface PhraseRecording {
   samples: Samples;
   sampleRate: number;
+}
+
+interface RecordingEvents {
+  /** Receives the action that ends the recording. */
+  started: (finish: () => void) => void;
+  /** Receives a copy of the audio so far while the learner speaks. */
+  progressed: (recording: PhraseRecording) => void;
 }
 
 /** Join the recorded blocks into one buffer. */
@@ -25,14 +33,11 @@ function joinSamples(blocks: Samples[]): Samples {
   return samples;
 }
 
-/**
- * Record one phrase. The microphone opens for this phrase only and always closes afterwards.
- * Pass the finish action to `started` so that the learner can end the recording.
- */
+/** Record one phrase. The microphone opens for this phrase only and always closes afterwards. */
 export async function recordPhrase(
   microphone: Microphone,
   signal: AbortSignal,
-  started: (finish: () => void) => void,
+  { started, progressed }: RecordingEvents,
 ): Promise<PhraseRecording> {
   const blocks: Samples[] = [];
   const detect = createFinishDetector();
@@ -40,6 +45,7 @@ export async function recordPhrase(
   let frame: Samples[] = [];
   let frameMs = 0;
   let recordedMs = 0;
+  let progressMs = 0;
   let finish: () => void = (): void => undefined;
   let fail: (cause: unknown) => void = finish;
   const finished = new Promise<void>((resolve, reject) => {
@@ -71,6 +77,9 @@ export async function recordPhrase(
       (state === 'waiting' && recordedMs >= SILENCE_LIMIT_MS)
     ) {
       finish();
+    } else if (state === 'speaking' && recordedMs - progressMs >= PROGRESS_INTERVAL_MS) {
+      progressMs = recordedMs;
+      progressed({ samples: joinSamples(blocks), sampleRate: capture.sampleRate });
     }
   };
 

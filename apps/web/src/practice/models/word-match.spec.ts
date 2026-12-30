@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchWords } from './word-match';
+import { markMatchedWords, matchWords } from './word-match';
 
 /** Describe each result in a short form for comparison. */
 function describeMatch(expected: string, heard: string): string[] {
@@ -48,7 +48,49 @@ describe('matchWords', () => {
     ]);
   });
 
+  it('credits a spoken word next to an extra and a missing word', () => {
+    expect(describeMatch('Wait by the station', 'wait now by station')).toEqual([
+      'match Wait wait',
+      'unexpected now',
+      'match by by',
+      'missing the',
+      'match station station',
+    ]);
+  });
+
   it('marks every word as missing when nothing was heard', () => {
     expect(describeMatch('Watch it', '')).toEqual(['missing Watch', 'missing it']);
+  });
+});
+
+describe('markMatchedWords', () => {
+  /** List the marked words after the learner has said part of a phrase. */
+  function markedWords(phrase: string, heard: string): string[] {
+    return markMatchedWords(phrase, matchWords(phrase, heard))
+      .filter(({ matched }) => matched)
+      .map(({ text }) => text);
+  }
+
+  it('marks the words heard so far', () => {
+    expect(markedWords('The train and the bus.', 'the')).toEqual(['The']);
+    expect(markedWords('The train and the bus.', 'the train and')).toEqual(['The', 'train', 'and']);
+    expect(markedWords('The train and the bus.', '')).toEqual([]);
+  });
+
+  it('keeps marks in place around dashes, extra words and missing words', () => {
+    const phrase = 'Wait – by the well-lit\nstation.';
+
+    expect(markedWords(phrase, 'wait now by well lit station')).toEqual([
+      'Wait',
+      'by',
+      'well',
+      'lit',
+      'station.',
+    ]);
+    expect(
+      markMatchedWords(phrase, [])
+        .map(({ text }) => text)
+        .join(''),
+    ).toBe(phrase);
   });
 });

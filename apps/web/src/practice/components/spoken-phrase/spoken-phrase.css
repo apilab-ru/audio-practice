@@ -1,0 +1,20 @@
+.spoken-phrase {
+  font-size: clamp(1.3rem, 6vw, 1.7rem);
+  line-height: 1.4;
+  font-weight: 700;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+
+  & span {
+    border-radius: 0.3rem;
+    transition: background-color 150ms ease-out;
+  }
+
+  & .spoken-phrase-matched {
+    background: var(--practice-tint);
+    color: var(--practice-accent);
+    text-decoration: underline;
+    text-decoration-thickness: 0.12em;
+    text-underline-offset: 0.2em;
+  }
+}
