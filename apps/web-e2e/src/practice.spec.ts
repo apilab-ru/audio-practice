@@ -43,6 +43,8 @@ self.onmessage = async ({ data }) => {
 interface MicrophoneLog {
   playerWasPaused: boolean[];
   positions: number[];
+  closedAt: number;
+  playedAt: number;
   openTracks: () => number;
   setLevel: (level: number) => void;
 }
@@ -91,6 +93,8 @@ async function replaceMicrophone(page: Page): Promise<void> {
     const log: MicrophoneLog = {
       playerWasPaused: [],
       positions: [],
+      closedAt: 0,
+      playedAt: 0,
       openTracks: () => tracks.filter(({ readyState }) => readyState === 'live').length,
       setLevel: (value) => {
         level = value;
@@ -99,6 +103,13 @@ async function replaceMicrophone(page: Page): Promise<void> {
       },
     };
     Object.assign(window, { microphoneLog: log });
+    document.addEventListener(
+      'playing',
+      (): void => {
+        log.playedAt = performance.now();
+      },
+      true,
+    );
     // WebKit can drop a function that is set on navigator.mediaDevices itself.
     MediaDevices.prototype.getUserMedia = async (): Promise<MediaStream> => {
       const player = document.querySelector('audio');
@@ -111,7 +122,13 @@ async function replaceMicrophone(page: Page): Promise<void> {
       gain.gain.value = level;
       tone.connect(gain).connect(output);
       tone.start();
-      tracks.push(...output.stream.getTracks());
+      const [track] = output.stream.getTracks();
+      const stop = track.stop.bind(track);
+      track.stop = (): void => {
+        log.closedAt = performance.now();
+        stop();
+      };
+      tracks.push(track);
 
       return output.stream;
     };
@@ -280,9 +297,14 @@ test('replays the phrase at any time', async ({ page }) => {
     const [stoppedAt] = await readLog(page, (log) => log.positions);
     expect(stoppedAt).toBeGreaterThan(0.9);
 
+    // Headphones return to stereo between the recording and the playback.
     await replay.click();
-    await expect(status).toHaveText('Listen…');
+    await expect(status).toHaveText('Getting the sound ready…');
     expect(await readLog(page, (log) => log.openTracks())).toBe(0);
+    await expect(status).toHaveText('Listen…');
+    await expect
+      .poll(() => readLog(page, (log) => log.playedAt - log.closedAt))
+      .toBeGreaterThan(950);
     await expect(ok).toBeVisible();
     expect(await readLog(page, (log) => log.playerWasPaused)).toEqual([true, true]);
     await ok.click();

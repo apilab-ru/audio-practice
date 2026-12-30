@@ -15,6 +15,7 @@ Let the learner listen to a phrase, repeat it, and see which words the app recog
 - Highlight each word of the phrase after the app recognizes it while the learner repeats. Keep the matched words highlighted in the result. Clear the highlights before the next attempt. Stop the live highlights for a phrase if the device recognizes too slowly, and still show the result.
 - Compare the transcript with the expected phrase. Distinguish missing, unexpected, and different words. Describe the result as word matching.
 - Start the next phrase at once when the learner selects **Next phrase** or **Skip**. Start the first phrase at once when the learner returns to it. After a reload, wait for a tap because browsers block automatic playback.
+- Close the microphone before playback starts. Then wait one second so that Bluetooth headphones can return from headset mode to stereo. Skip the wait when the microphone has been closed for longer.
 - Always show **Replay phrase**. During playback, start the phrase again. During recording, discard the recording, play the phrase, and record again.
 - Offer retry, replay, and skip. Treat silence or unusable audio as a retry state.
 - Save attempts and the current cue on the device. Support the entire flow with a downloaded lesson and the app open.

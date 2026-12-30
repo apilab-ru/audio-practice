@@ -10,11 +10,14 @@ import { matchWords, type WordResult } from '../models/word-match';
 import { loadProgress, saveAttempt, saveCurrentCue } from '../storage/practice-progress';
 
 const LIVE_DECODE_LIMIT_MS = 1_000;
+// Bluetooth headphones need this time to return from headset mode to stereo.
+const STEREO_SWITCH_MS = 1_000;
 
 export type LessonState = 'loading' | 'ready' | 'missing';
 export type RecognizerState = 'loading' | 'ready' | 'failed';
 export type PracticePhase =
   | 'ready'
+  | 'switching'
   | 'playing'
   | 'opening'
   | 'recording'
@@ -50,6 +53,21 @@ function describe(cause: unknown): string {
   return cause instanceof Error ? cause.message : 'Something went wrong. Try again.';
 }
 
+/** Wait for a period unless the round is cancelled. */
+function pause(durationMs: number, signal: AbortSignal): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const cancel = (): void => {
+      window.clearTimeout(timer);
+      reject(signal.reason);
+    };
+    const timer = window.setTimeout((): void => {
+      signal.removeEventListener('abort', cancel);
+      resolve();
+    }, durationMs);
+    signal.addEventListener('abort', cancel, { once: true });
+  });
+}
+
 /** Run Shadow and Repeat for a saved lesson. */
 export function useShadowPractice(
   songId: string,
@@ -80,6 +98,9 @@ export function useShadowPractice(
   let microphone: Microphone | undefined;
   let round: AbortController | undefined;
   let finishRecording: (() => void) | undefined;
+  let microphoneOpen = false;
+  let microphoneClosed: Promise<void> = Promise.resolve();
+  let microphoneClosedAt = -Infinity;
   let disposed = false;
 
   /** Keep practice available when the browser refuses to store progress. */
@@ -168,6 +189,51 @@ export function useShadowPractice(
     };
   }
 
+  /** Record a phrase and remember when the microphone closes. */
+  function record(
+    source: Microphone,
+    phrase: string,
+    signal: AbortSignal,
+  ): Promise<PhraseRecording> {
+    microphoneOpen = true;
+    const recording = recordPhrase(source, signal, {
+      started: (finish): void => {
+        finishRecording = finish;
+        phase.value = 'recording';
+      },
+      progressed: followWords(phrase, signal),
+    }).finally((): void => {
+      microphoneOpen = false;
+      microphoneClosedAt = performance.now();
+    });
+    microphoneClosed = recording.then(
+      (): undefined => undefined,
+      (): undefined => undefined,
+    );
+
+    return recording;
+  }
+
+  /** Check whether headphones can still be in headset mode after a recording. */
+  function needsStereoSwitch(): boolean {
+    return microphoneOpen || performance.now() - microphoneClosedAt < STEREO_SWITCH_MS;
+  }
+
+  /** Wait until the microphone is closed and headphones have returned to stereo. */
+  async function switchToStereo(source: HTMLAudioElement, signal: AbortSignal): Promise<void> {
+    phase.value = 'switching';
+
+    // iOS allows later playback only after the player has been started during a tap.
+    if (!source.played.length) {
+      void source.play().catch((): undefined => undefined);
+      source.pause();
+    }
+
+    await microphoneClosed;
+    signal.throwIfAborted();
+    await pause(Math.max(0, microphoneClosedAt + STEREO_SWITCH_MS - performance.now()), signal);
+  }
+
   /** Record a phrase, with the original played first when requested. Call this during a tap. */
   async function practice(withPlayback: boolean): Promise<void> {
     const target = cue.value;
@@ -186,18 +252,16 @@ export function useShadowPractice(
       microphone.wake();
 
       if (withPlayback) {
+        if (needsStereoSwitch()) await switchToStereo(player.value, signal);
+
         phase.value = 'playing';
         await playCue(player.value, target, signal);
       }
 
       phase.value = 'opening';
-      const { samples, sampleRate } = await recordPhrase(microphone, signal, {
-        started: (finish): void => {
-          finishRecording = finish;
-          phase.value = 'recording';
-        },
-        progressed: followWords(target.text, signal),
-      });
+      await microphoneClosed;
+      signal.throwIfAborted();
+      const { samples, sampleRate } = await record(microphone, target.text, signal);
       signal.throwIfAborted();
       finishRecording = undefined;
       phase.value = 'checking';
@@ -253,7 +317,7 @@ export function useShadowPractice(
 
   /** Release the microphone when the page is hidden, because phones stop capture there. */
   function pauseWhenHidden(): void {
-    const active = ['playing', 'opening', 'recording'].includes(phase.value);
+    const active = ['switching', 'playing', 'opening', 'recording'].includes(phase.value);
 
     if (document.visibilityState !== 'hidden' || !active) return;
 

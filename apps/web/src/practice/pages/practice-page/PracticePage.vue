@@ -8,6 +8,7 @@ import { useShadowPractice, type PracticePhase } from '../../composables/use-sha
 
 const STATUS: Record<PracticePhase, string> = {
   ready: 'Listen to the phrase, then repeat it.',
+  switching: 'Getting the sound ready…',
   playing: 'Listen…',
   opening: 'Opening the microphone…',
   recording: 'Your turn. Repeat the phrase, then press OK.',
