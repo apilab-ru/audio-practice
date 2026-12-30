@@ -1,0 +1,53 @@
+{
+  "genres": [
+    { "key": "spoken-english", "label": "Spoken English" },
+    { "key": "conversation", "label": "Conversation" }
+  ],
+  "songs": [
+    {
+      "songId": "demo-morning-train",
+      "title": "Morning Train",
+      "artist": "Audio Practice",
+      "album": "On the Move",
+      "genreKeys": ["spoken-english", "conversation"],
+      "durationMs": 6000,
+      "file": "morning-train.mp3",
+      "contentType": "audio/mpeg",
+      "sharingConfirmed": true,
+      "cues": [
+        { "id": "1", "startMs": 0, "endMs": 3000, "text": "The morning train is waiting." },
+        { "id": "2", "startMs": 3000, "endMs": 6000, "text": "We have time to find a seat." }
+      ]
+    },
+    {
+      "songId": "demo-paper-skies",
+      "title": "Paper Skies",
+      "artist": "Audio Practice",
+      "album": "At Home",
+      "genreKeys": ["spoken-english"],
+      "durationMs": 6000,
+      "file": "paper-skies.mp3",
+      "contentType": "audio/mpeg",
+      "sharingConfirmed": true,
+      "cues": [
+        { "id": "1", "startMs": 0, "endMs": 3000, "text": "Fold the paper along the line." },
+        { "id": "2", "startMs": 3000, "endMs": 6000, "text": "Watch it glide across the room." }
+      ]
+    },
+    {
+      "songId": "demo-little-lantern",
+      "title": "Little Lantern",
+      "artist": "Audio Practice",
+      "album": "At Home",
+      "genreKeys": ["spoken-english", "conversation"],
+      "durationMs": 6000,
+      "file": "little-lantern.mp3",
+      "contentType": "audio/mpeg",
+      "sharingConfirmed": true,
+      "cues": [
+        { "id": "1", "startMs": 0, "endMs": 3000, "text": "Set the lantern by the door." },
+        { "id": "2", "startMs": 3000, "endMs": 6000, "text": "Leave it on until I get home." }
+      ]
+    }
+  ]
+}
