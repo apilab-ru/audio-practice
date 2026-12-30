@@ -1,0 +1,242 @@
+const SHELL_CACHE = 'audio-practice-shell-v1';
+const SHELL_FILES = ['/', '/manifest.webmanifest'];
+const LESSON_CACHE = 'audio-practice-lessons-v1';
+const LESSON_PATH = '/__offline/lesson/';
+const MEDIA_PATH = '/__offline/media/';
+const COVER_ROUTE = /^\/api\/songs\/([^/]+)\/cover\/$/;
+const changingLessons = new Set();
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(SHELL_CACHE)
+      .then((cache) => cache.addAll(SHELL_FILES))
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(activateShell());
+});
+
+/** Retire older app shells and take control of open pages. */
+async function activateShell() {
+  for (const name of await caches.keys()) {
+    if (name.startsWith('audio-practice-shell-') && name !== SHELL_CACHE) {
+      await caches.delete(name);
+    }
+  }
+  await self.clients.claim();
+}
+
+/** Identify build assets and source modules served by Vite in development. */
+function isShellAsset(path) {
+  return (
+    path.startsWith('/assets/') ||
+    path.startsWith('/src/') ||
+    path.startsWith('/node_modules/') ||
+    path.startsWith('/@') ||
+    path === '/manifest.webmanifest' ||
+    path === '/favicon.ico' ||
+    path === '/favicon.svg' ||
+    path.startsWith('/pwa-icons/')
+  );
+}
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+
+  if (request.mode === 'navigate' && (url.pathname === '/' || url.pathname === '/index.html')) {
+    event.respondWith(fetchShell(request, '/'));
+  } else if (COVER_ROUTE.test(url.pathname)) {
+    event.respondWith(fetchCover(request, url.pathname));
+  } else if (isShellAsset(url.pathname)) {
+    event.respondWith(fetchShell(request, request));
+  }
+});
+
+/** Keep covers of saved lessons current online and available offline. */
+async function fetchCover(request, path) {
+  const cache = await caches.open(LESSON_CACHE);
+  try {
+    const response = await fetch(request);
+    if (!response.ok) return (await cache.match(path, { ignoreVary: true })) ?? response;
+
+    if (await cache.match(LESSON_PATH + path.match(COVER_ROUTE)[1])) {
+      await cache.put(path, response.clone()).catch(() => undefined);
+    }
+    return response;
+  } catch {
+    return (await cache.match(path, { ignoreVary: true })) ?? Response.error();
+  }
+}
+
+/** Store the optional cover without failing the lesson download. */
+async function saveCover(cache, path) {
+  try {
+    const response = await fetch(path, { cache: 'no-store' });
+    if (response.ok) await cache.put(path, response);
+  } catch {
+    // The lesson remains usable with a placeholder.
+  }
+}
+
+/** Refresh shell resources online and open the cached copy offline. */
+async function fetchShell(request, key) {
+  const cache = await caches.open(SHELL_CACHE);
+  try {
+    const response = await fetch(request);
+    if (response.ok) {
+      try {
+        await cache.put(key, response.clone());
+      } catch {
+        // A cache quota error must not prevent online navigation.
+      }
+    }
+    return response;
+  } catch {
+    return (await cache.match(key, { ignoreVary: true })) ?? Response.error();
+  }
+}
+
+/** Warm modules that were loaded before Vite's first page was controlled. */
+async function warmShell(urls = []) {
+  const cache = await caches.open(SHELL_CACHE);
+  const resources = urls.filter((value) => {
+    const url = new URL(value, self.location.origin);
+    return url.origin === self.location.origin && isShellAsset(url.pathname);
+  });
+  await cache.addAll([...new Set(resources)]);
+}
+
+/** Read the index entry for a previously saved lesson. */
+async function lessonRecord(cache, id) {
+  const response = await cache.match(LESSON_PATH + encodeURIComponent(id));
+  return response ? response.json() : undefined;
+}
+
+/** Read the lesson index and reconcile it with the actual saved files. */
+async function listLessons() {
+  const cache = await caches.open(LESSON_CACHE);
+  const entries = await cache.keys();
+  const lessons = [];
+  for (const entry of entries) {
+    if (!new URL(entry.url).pathname.startsWith(LESSON_PATH)) continue;
+
+    const response = await cache.match(entry);
+    if (!response) continue;
+
+    const { lesson, mediaKey } = await response.json();
+    const audioIsReady = Boolean(await cache.match(mediaKey));
+    lessons.push({ lesson, ready: audioIsReady });
+  }
+  return lessons.sort((first, second) => first.lesson.title.localeCompare(second.lesson.title));
+}
+
+/** Read a lesson and its stored audio without using the network. */
+async function openLesson(id, includeAudio) {
+  const cache = await caches.open(LESSON_CACHE);
+  const record = await lessonRecord(cache, id);
+  if (!record) return undefined;
+
+  const response = await cache.match(record.mediaKey);
+  return {
+    lesson: record.lesson,
+    ready: Boolean(response),
+    audio: includeAudio && response ? await response.blob() : undefined,
+  };
+}
+
+/** Fetch the lesson and commit the index only after each offline asset is stored. */
+async function saveLesson(id, shellUrls) {
+  if (changingLessons.has(id)) throw new Error('This lesson is already being updated.');
+
+  changingLessons.add(id);
+  try {
+    const cache = await caches.open(LESSON_CACHE);
+    const mediaKey = MEDIA_PATH + crypto.randomUUID();
+    const path = '/api/songs/' + encodeURIComponent(id);
+    const detail = await fetch(path, { cache: 'no-store' });
+    if (!detail.ok) throw new Error('Could not load the lesson. Try again.');
+
+    const { songId, title, artist, album, genres, durationMs, media, cues } = await detail.json();
+    if (songId !== id || media.kind !== 'audio' || media.url !== path.slice(4) + '/media/') {
+      throw new Error('This lesson has an invalid recording.');
+    }
+
+    const response = await fetch('/api' + media.url, { cache: 'no-store' });
+    if (response.status !== 200 || !response.headers.get('content-type')?.startsWith('audio/')) {
+      throw new Error('Could not download the recording. Try again.');
+    }
+
+    const audio = await response.blob();
+    if (!audio.size) throw new Error('The recording is empty. Try again.');
+
+    await warmShell(shellUrls);
+
+    const previous = await lessonRecord(cache, id);
+    const lesson = { songId, title, artist, album, genres, durationMs, cues };
+    await cache.put(mediaKey, new Response(audio));
+    try {
+      await cache.put(LESSON_PATH + encodeURIComponent(id), Response.json({ lesson, mediaKey }));
+    } catch (problem) {
+      await cache.delete(mediaKey);
+      throw problem;
+    }
+
+    if (previous) await cache.delete(previous.mediaKey);
+    await saveCover(cache, path + '/cover/');
+    return { lesson, ready: true };
+  } finally {
+    changingLessons.delete(id);
+  }
+}
+
+/** Remove the index and media for one lesson. */
+async function removeLesson(id) {
+  if (changingLessons.has(id)) throw new Error('This lesson is already being updated.');
+
+  changingLessons.add(id);
+  try {
+    const cache = await caches.open(LESSON_CACHE);
+    const record = await lessonRecord(cache, id);
+    await cache.delete(LESSON_PATH + encodeURIComponent(id));
+    if (record) await cache.delete(record.mediaKey);
+    await cache.delete('/api/songs/' + encodeURIComponent(id) + '/cover/');
+  } finally {
+    changingLessons.delete(id);
+  }
+}
+
+self.addEventListener('message', (event) => {
+  const port = event.ports[0];
+  if (!port) return;
+
+  event.waitUntil(
+    handleMessage(event.data).then(
+      (result) => port.postMessage({ result }),
+      (problem) =>
+        port.postMessage({
+          error: problem instanceof Error ? problem.message : 'Offline storage is unavailable.',
+        }),
+    ),
+  );
+});
+
+/** Dispatch offline storage operations from the application. */
+async function handleMessage(message) {
+  switch (message.action) {
+    case 'list':
+      return listLessons();
+    case 'open':
+      return openLesson(message.id, message.includeAudio);
+    case 'save':
+      return saveLesson(message.id, message.shellUrls);
+    case 'remove':
+      return removeLesson(message.id);
+    default:
+      throw new Error('Unknown offline operation.');
+  }
+}

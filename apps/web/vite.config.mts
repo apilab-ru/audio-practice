@@ -1,20 +1,85 @@
 /// <reference types='vitest' />
-import { defineConfig } from 'vite';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import type { ServerOptions } from 'node:https';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+import { defineConfig, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
+
+const catalogProxy = {
+  '/api': {
+    target: process.env.CATALOG_API_ORIGIN ?? 'http://127.0.0.1:8000',
+    changeOrigin: true,
+    rewrite: (path: string): string => path.replace(/^\/api(?=\/|$)/, ''),
+  },
+};
+
+/** Load the configured development certificate and key together. */
+function loadDevelopmentHttps(): ServerOptions | undefined {
+  const { WEB_HTTPS_CERT: certificate, WEB_HTTPS_KEY: key } = process.env;
+
+  if (!certificate && !key) return undefined;
+
+  if (!certificate || !key) {
+    throw new Error('Set both WEB_HTTPS_CERT and WEB_HTTPS_KEY to enable development HTTPS.');
+  }
+
+  const workspace = fileURLToPath(new URL('../../', import.meta.url));
+
+  return {
+    cert: readFileSync(resolve(workspace, certificate)),
+    key: readFileSync(resolve(workspace, key)),
+  };
+}
+
+/** Embed the Vite build asset list in the release service worker. */
+function buildOfflineShell(): Plugin {
+  return {
+    name: 'audio-practice-offline-shell',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_, bundle): void {
+      const source = readFileSync(new URL('./public/offline-sw.js', import.meta.url), 'utf8');
+      const assets = Object.keys(bundle)
+        .filter((file) => file.startsWith('assets/') && !file.endsWith('.map'))
+        .map((file) => `/${file}`)
+        .sort();
+      const shell = [
+        '/',
+        '/manifest.webmanifest',
+        '/pwa-icons/icon-192.png',
+        '/pwa-icons/icon-512.png',
+        ...assets,
+      ];
+      const version = createHash('sha256').update(JSON.stringify(shell)).digest('hex').slice(0, 16);
+      this.emitFile({
+        type: 'asset',
+        fileName: 'offline-sw.js',
+        source: source
+          .replace("'audio-practice-shell-v1'", JSON.stringify(`audio-practice-shell-${version}`))
+          .replace("['/', '/manifest.webmanifest']", JSON.stringify(shell)),
+      });
+    },
+  };
+}
 
 export default defineConfig(() => ({
   root: import.meta.dirname,
   cacheDir: '../../node_modules/.vite/apps/web',
-  server:{
+  server: {
     port: 4200,
-    host: 'localhost',
+    host: process.env.WEB_DEV_HOST || 'localhost',
+    https: loadDevelopmentHttps(),
+    proxy: catalogProxy,
   },
-  preview:{
+  preview: {
     port: 4300,
     host: 'localhost',
+    proxy: catalogProxy,
   },
-  plugins: [vue(), nxReadySignal()],
+  plugins: [vue(), nxReadySignal(), buildOfflineShell()],
   // Uncomment this if you are using workers.
   // worker: {
   //  plugins: [],
@@ -37,6 +102,6 @@ export default defineConfig(() => ({
     coverage: {
       reportsDirectory: './test-output/vitest/coverage',
       provider: 'v8' as const,
-    }
+    },
   },
 }));
