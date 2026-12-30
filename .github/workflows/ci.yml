@@ -96,6 +96,7 @@ jobs:
           name: playwright-report
           path: apps/web-e2e/test-output/playwright/
           if-no-files-found: ignore
+          retention-days: 7
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/developing'
@@ -103,4 +104,3 @@ jobs:
     uses: ./.github/workflows/deploy.yml
     secrets:
       AUDIO_PRACTICE_DEPLOY_KEY: ${{ secrets.AUDIO_PRACTICE_DEPLOY_KEY }}
-          retention-days: 7
