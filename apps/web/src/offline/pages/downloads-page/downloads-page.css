@@ -1,0 +1,10 @@
+.downloads-page {
+  padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+}
+
+.downloads-empty {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  margin-top: 1.15rem;
+}

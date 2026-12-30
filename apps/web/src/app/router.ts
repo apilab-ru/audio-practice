@@ -1,10 +1,10 @@
 import { createRouter, createWebHashHistory, type Router, type RouterHistory } from 'vue-router';
+import { CatalogPage } from '../catalog/pages/catalog-page';
+import { SongDetailPage } from '../catalog/pages/song-detail-page';
+import { DownloadsPage } from '../offline/pages/downloads-page';
 
-const catalogPage = (): Promise<typeof import('../catalog/pages/catalog-page')> =>
-  import('../catalog/pages/catalog-page');
-
-const songPage = (): Promise<typeof import('../catalog/pages/song-detail-page')> =>
-  import('../catalog/pages/song-detail-page');
+const uploadsPage = (): Promise<typeof import('../uploads/pages/uploads-page')> =>
+  import('../uploads/pages/uploads-page');
 
 const audioLab = (): Promise<typeof import('../audio-spike/components/audio-spike-page')> =>
   import('../audio-spike/components/audio-spike-page');
@@ -14,21 +14,30 @@ export function createAppRouter(history: RouterHistory = createWebHashHistory())
   return createRouter({
     history,
     routes: [
-      { path: '/', redirect: { name: 'catalog' } },
+      {
+        path: '/',
+        redirect: () => ({ name: navigator.onLine ? 'catalog' : 'downloads' }),
+      },
       {
         path: '/catalog',
         name: 'catalog',
-        component: () => catalogPage().then(({ CatalogPage }) => CatalogPage),
+        component: CatalogPage,
       },
       {
         path: '/songs/:songId',
         name: 'song',
-        component: () => songPage().then(({ SongDetailPage }) => SongDetailPage),
+        component: SongDetailPage,
       },
+      { path: '/downloads', name: 'downloads', component: DownloadsPage },
       {
         path: '/lab',
         name: 'audio-lab',
         component: () => audioLab().then(({ AudioSpikePage }) => AudioSpikePage),
+      },
+      {
+        path: '/uploads',
+        name: 'uploads',
+        component: () => uploadsPage().then(({ UploadsPage }) => UploadsPage),
       },
       { path: '/:pathMatch(.*)*', redirect: { name: 'catalog' } },
     ],

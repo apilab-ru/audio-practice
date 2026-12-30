@@ -1,36 +1,28 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
+import { AppNavigation } from '../../../shared/components/app-navigation';
 import { AppIcon } from '../../../shared/components/app-icon';
-import { SongCover } from '../../components/song-cover';
-import { previewCatalog } from '../../data/preview-catalog';
-import { formatSongDuration } from '../../models/catalog-song';
+import { SongRow } from '../../components/song-row';
+import { useCatalog } from '../../composables/use-catalog';
 
-const songs = previewCatalog;
 const route = useRoute();
 const router = useRouter();
-
-const genres = [
-  ...new Map(songs.flatMap((song) => song.genres.map((genre) => [genre.key, genre]))).values(),
-];
-const albums = [...new Set(songs.map((song) => song.album))].sort();
 
 const search = computed(() => String(route.query.q ?? ''));
 const genreKey = computed(() => String(route.query.genre ?? ''));
 const album = computed(() => String(route.query.album ?? ''));
+const filters = computed(() => ({ q: search.value, genre: genreKey.value, album: album.value }));
+const { options, results: visibleSongs, loading, failed, retry } = useCatalog(filters);
 
-const visibleSongs = computed(() => {
-  const term = search.value.trim().toLowerCase();
-
-  return songs.filter(
-    (song) =>
-      (!term ||
-        song.title.toLowerCase().includes(term) ||
-        song.artist.toLowerCase().includes(term)) &&
-      (!genreKey.value || song.genres.some((genre) => genre.key === genreKey.value)) &&
-      (!album.value || song.album === album.value),
-  );
-});
+const genres = computed(() => [
+  ...new Map(
+    options.value.flatMap((song) => song.genres.map((genre) => [genre.key, genre])),
+  ).values(),
+]);
+const albums = computed(() =>
+  [...new Set(options.value.flatMap((song) => (song.album ? [song.album] : [])))].sort(),
+);
 
 /** Write the complete form state so quick filter changes compose with the search query. */
 function applyFilters(event: Event): void {
@@ -91,23 +83,21 @@ function applyFilters(event: Event): void {
     <section class="catalog-results" aria-labelledby="catalog-results-heading">
       <div class="catalog-results-heading">
         <h2 id="catalog-results-heading">Songs</h2>
-        <span role="status"
-          >{{ visibleSongs.length }} {{ visibleSongs.length === 1 ? 'song' : 'songs' }}</span
-        >
+        <span v-if="!loading && !failed" role="status">
+          {{ visibleSongs.length }} {{ visibleSongs.length === 1 ? 'song' : 'songs' }}
+        </span>
       </div>
-      <ul v-if="visibleSongs.length" class="catalog-song-list">
+      <p v-if="loading" class="practice-panel" role="status">Loading songs…</p>
+      <div v-else-if="failed" class="practice-panel catalog-empty">
+        <p role="alert">The catalog is unavailable.</p>
+        <button class="practice-button" type="button" @click="retry">Retry</button>
+      </div>
+      <ul v-else-if="visibleSongs.length" class="catalog-song-list">
         <li v-for="song in visibleSongs" :key="song.id">
-          <RouterLink
-            class="catalog-song"
+          <SongRow
+            :song="song"
             :to="{ name: 'song', params: { songId: song.id }, query: route.query }"
-          >
-            <SongCover :cover-url="song.coverUrl" :cover-style="song.coverStyle" />
-            <span class="catalog-song-copy">
-              <strong>{{ song.title }}</strong>
-              <span>{{ song.artist }} · {{ formatSongDuration(song.durationMs) }}</span>
-            </span>
-            <AppIcon name="chevron-right" />
-          </RouterLink>
+          />
         </li>
       </ul>
       <div v-else class="practice-panel catalog-empty">
@@ -117,14 +107,7 @@ function applyFilters(event: Event): void {
     </section>
   </main>
 
-  <nav class="catalog-navigation" aria-label="Main navigation">
-    <RouterLink :to="{ name: 'catalog' }" aria-current="page">
-      <AppIcon name="search" />
-      Catalog
-    </RouterLink>
-    <button type="button" disabled><AppIcon name="download" /> Downloads</button>
-    <button type="button" disabled><AppIcon name="upload-cloud" /> Uploads</button>
-  </nav>
+  <AppNavigation />
 </template>
 
 <style src="./catalog-page.css"></style>

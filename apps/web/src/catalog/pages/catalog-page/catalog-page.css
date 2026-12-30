@@ -100,78 +100,9 @@
   }
 }
 
-.catalog-song-list {
-  list-style: none;
-  padding: 0;
-  margin: 0.25rem 0 0;
-}
-
-.catalog-song {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  padding: 0.55rem 0.25rem 0.55rem 0;
-  border-bottom: 1px solid var(--practice-border);
-
-  & > .app-icon {
-    color: var(--practice-muted);
-  }
-
-  &:hover {
-    background: var(--practice-tint);
-  }
-}
-
-.catalog-song-copy {
-  display: grid;
-  gap: 0.05rem;
-  min-width: 0;
-  flex: 1;
-  overflow-wrap: anywhere;
-
-  & span {
-    color: var(--practice-muted);
-    font-size: 0.9rem;
-  }
-}
-
 .catalog-empty {
   display: grid;
   gap: 0.75rem;
   justify-items: start;
   margin-top: 0.75rem;
-}
-
-.catalog-navigation {
-  position: fixed;
-  inset-inline: 0;
-  bottom: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  width: min(100%, var(--practice-page-width));
-  margin-inline: auto;
-  padding: 0.4rem 0 max(0.4rem, env(safe-area-inset-bottom));
-  border-top: 1px solid var(--practice-border);
-  background: var(--practice-surface);
-
-  & a,
-  & button {
-    display: grid;
-    justify-items: center;
-    gap: 0.2rem;
-    padding: 0.35rem 0;
-    background: transparent;
-    color: var(--practice-muted);
-    font: inherit;
-    font-size: 0.76rem;
-  }
-
-  & [aria-current='page'] {
-    font-weight: 700;
-    color: var(--practice-accent);
-  }
-
-  & button:disabled {
-    opacity: 0.67;
-  }
 }

@@ -1,0 +1,33 @@
+.app-navigation {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100%, var(--practice-page-width));
+  margin-inline: auto;
+  padding: 0.4rem 0 max(0.4rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--practice-border);
+  background: var(--practice-surface);
+
+  & a,
+  & button {
+    display: grid;
+    justify-items: center;
+    gap: 0.2rem;
+    padding: 0.35rem 0;
+    background: transparent;
+    color: var(--practice-muted);
+    font: inherit;
+    font-size: 0.76rem;
+  }
+
+  & [aria-current='page'] {
+    font-weight: 700;
+    color: var(--practice-accent);
+  }
+
+  & button:disabled {
+    opacity: 0.67;
+  }
+}

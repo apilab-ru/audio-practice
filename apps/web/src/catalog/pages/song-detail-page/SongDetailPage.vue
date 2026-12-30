@@ -1,13 +1,133 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { computed, ref, watch } from 'vue';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
+import { isCatalogPreviewEnabled } from '../../../shared/api/catalog-config';
 import { AppIcon } from '../../../shared/components/app-icon';
+import { getCatalogSong, type ApiSongDetail } from '../../api/catalog-client';
+import {
+  openSavedLesson,
+  removeSavedLesson,
+  saveLesson,
+} from '../../../offline/api/offline-library';
+import { OfflineRecording } from '../../../offline/components/offline-recording';
+import type { SavedLesson } from '../../../offline/models/offline-lesson';
 import { SongCover } from '../../components/song-cover';
 import { previewCatalog } from '../../data/preview-catalog';
-import { formatSongDuration } from '../../models/catalog-song';
+import { fromSavedLesson } from '../../../offline/models/offline-lesson';
+import { formatSongDuration, fromApiSong } from '../../models/catalog-song';
 
+const catalogPreviewEnabled = isCatalogPreviewEnabled();
 const route = useRoute();
-const song = computed(() => previewCatalog.find(({ id }) => id === route.params.songId));
+const router = useRouter();
+const fromDownloads = computed(() => route.query.from === 'downloads');
+const backLink = computed(() => {
+  if (fromDownloads.value) return { name: 'downloads' };
+
+  return { name: 'catalog', query: route.query };
+});
+const songId = computed(() => String(route.params.songId ?? ''));
+const detail = ref<ApiSongDetail>();
+const saved = ref<SavedLesson>();
+const downloadBusy = ref(false);
+const downloadError = ref('');
+const status = ref<'loading' | 'failed' | 'loaded'>('loaded');
+const attempt = ref(0);
+const song = computed(() => {
+  if (catalogPreviewEnabled) return previewCatalog.find(({ id }) => id === songId.value);
+
+  if (detail.value) return { ...fromApiSong(detail.value), cueCount: detail.value.cues.length };
+
+  if (saved.value) {
+    const lesson = saved.value.lesson;
+    return { ...fromSavedLesson(lesson), cueCount: lesson.cues.length };
+  }
+
+  return undefined;
+});
+
+if (!catalogPreviewEnabled) {
+  watch(
+    [songId, attempt],
+    async ([id], _, onCleanup): Promise<void> => {
+      const request = new AbortController();
+      onCleanup((): void => request.abort());
+      status.value = 'loading';
+      detail.value = undefined;
+      saved.value = undefined;
+      downloadError.value = '';
+
+      try {
+        const cached = await openSavedLesson(id);
+
+        if (request.signal.aborted) return;
+
+        saved.value = cached;
+
+        if (cached && (fromDownloads.value || !navigator.onLine)) {
+          status.value = 'loaded';
+
+          return;
+        }
+      } catch {
+        // Online song details remain available if the device cannot open offline storage.
+      }
+
+      if (request.signal.aborted) return;
+
+      try {
+        const result = await getCatalogSong(id, request.signal);
+
+        if (request.signal.aborted) return;
+
+        detail.value = result;
+        status.value = 'loaded';
+      } catch {
+        if (!request.signal.aborted) status.value = 'failed';
+      }
+    },
+    { immediate: true },
+  );
+}
+
+/** Save the lesson to the device through the service worker. */
+function downloadRecording(): void {
+  void updateOfflineRecording(saveLesson);
+}
+
+/** Remove the local copy and return to Downloads when opened from there. */
+async function removeRecording(): Promise<void> {
+  await updateOfflineRecording(async (id): Promise<undefined> => {
+    await removeSavedLesson(id);
+
+    if (fromDownloads.value && songId.value === id) {
+      await router.replace({ name: 'downloads' });
+    }
+
+    return undefined;
+  });
+}
+
+/** Update local state for the currently selected song. */
+async function updateOfflineRecording(
+  action: (id: string) => Promise<SavedLesson | undefined>,
+): Promise<void> {
+  const id = songId.value;
+  downloadBusy.value = true;
+  downloadError.value = '';
+
+  try {
+    const updated = await action(id);
+
+    if (songId.value === id) saved.value = updated;
+  } catch (problem) {
+    if (songId.value === id) {
+      downloadError.value =
+        problem instanceof Error ? problem.message : 'The download was interrupted.';
+    }
+  } finally {
+    downloadBusy.value = false;
+  }
+}
 </script>
 
 <template>
@@ -15,8 +135,8 @@ const song = computed(() => previewCatalog.find(({ id }) => id === route.params.
     <header class="song-detail-header">
       <RouterLink
         class="practice-button song-detail-back"
-        :to="{ name: 'catalog', query: route.query }"
-        aria-label="Back to catalog"
+        :to="backLink"
+        :aria-label="fromDownloads ? 'Back to downloads' : 'Back to catalog'"
       >
         <AppIcon name="arrow-left" />
       </RouterLink>
@@ -28,23 +148,58 @@ const song = computed(() => previewCatalog.find(({ id }) => id === route.params.
         <SongCover :cover-url="song.coverUrl" :cover-style="song.coverStyle" />
         <div>
           <h2>{{ song.title }}</h2>
-          <p>{{ song.artist }} · {{ song.album }}</p>
           <p>
-            {{ song.genres.map(({ label }) => label).join(', ') }} ·
+            {{ song.artist }}
+            <template v-if="song.album">· {{ song.album }}</template>
+          </p>
+          <p>
+            <template v-if="song.genres.length">
+              {{ song.genres.map(({ label }) => label).join(', ') }} ·
+            </template>
             {{ formatSongDuration(song.durationMs) }}
           </p>
         </div>
       </div>
       <ul class="song-detail-tags" aria-label="Lesson information">
-        <li v-if="song.cueCount"><AppIcon name="captions" /> {{ song.cueCount }} timed phrases</li>
-        <li><AppIcon name="languages" /> English</li>
+        <li v-if="song.cueCount">
+          <AppIcon name="captions" />
+          {{ song.cueCount }} timed phrases
+        </li>
+        <li>
+          <AppIcon name="languages" />
+          English
+        </li>
       </ul>
 
-      <section class="practice-panel song-detail-availability">
-        <h2>Offline practice</h2>
+      <section v-if="detail?.enrichment" class="practice-panel song-detail-release">
+        <h2>Release information</h2>
+        <p v-if="detail.enrichment.album">{{ detail.enrichment.album }}</p>
+        <p v-if="detail.enrichment.year">{{ detail.enrichment.year }}</p>
+        <p v-if="detail.enrichment.genres.length || detail.enrichment.styles.length">
+          {{ [...detail.enrichment.genres, ...detail.enrichment.styles].join(', ') }}
+        </p>
+        <a :href="detail.enrichment.sourceUrl">Data provided by Discogs</a>
+      </section>
+
+      <OfflineRecording
+        v-if="!catalogPreviewEnabled"
+        :saved="saved"
+        :busy="downloadBusy"
+        :error="downloadError"
+        :downloadable="Boolean(detail || saved)"
+        @save="downloadRecording"
+        @remove="removeRecording"
+      />
+      <section v-else class="practice-panel song-detail-availability">
+        <h2>Offline playback</h2>
         <p>The recording and downloads are unavailable for this preview song.</p>
       </section>
     </template>
+    <p v-else-if="status === 'loading'" class="practice-panel" role="status">Loading song…</p>
+    <div v-else-if="status === 'failed'" class="practice-panel">
+      <p role="alert">Could not load this song.</p>
+      <button class="practice-button" type="button" @click="attempt++">Retry</button>
+    </div>
     <p v-else class="practice-panel">This song is unavailable.</p>
   </main>
 </template>
