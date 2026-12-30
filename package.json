@@ -3,6 +3,12 @@
   "version": "0.0.0",
   "license": "MIT",
   "scripts": {
+    "dev": "nx run-many -t dev worker -p @audio-practice/api @audio-practice/web --parallel=3",
+    "dev:api": "nx run @audio-practice/api:dev",
+    "dev:web": "nx run @audio-practice/web:dev",
+    "dev:worker": "nx run @audio-practice/api:worker",
+    "db:up": "sh scripts/dev-db.sh up",
+    "db:down": "sh scripts/dev-db.sh down",
     "format": "prettier --write .",
     "lint": "nx run-many -t lint",
     "lint:fix": "nx run-many -t lint --fix --skip-nx-cache"
