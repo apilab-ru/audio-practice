@@ -27,6 +27,8 @@ Run this short check on the deployed lab before building the offline model insta
 - Load the pinned model on a physical iPhone and Android phone. Record whether the page reloads or crashes.
 - Decode 20 phrases in a row with headphones. Record the turnaround and any failure.
 - Compare opening the microphone for each phrase with keeping it open between phrases. Record the delay and any change in playback volume or quality.
+- Practice both phrases of a demo lesson in Shadow and Repeat. Record whether the recording stops by itself after the phrase.
+- Install the app and download a lesson. Close and reopen the app in airplane mode 10 times on the iPhone. Record each failure to open. The offline browser test failed intermittently in desktop WebKit on 2026-12-30, and the cause is unknown.
 - Use these proposed limits until the project owner sets others: a download of up to 40 MB, a turnaround of up to 1.5 seconds for a 5-second phrase, and no page reload during the 20 phrases.
 - Leave the singing and playback leakage comparison for Release 3.
 
