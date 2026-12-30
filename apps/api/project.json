@@ -1,0 +1,17 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "@audio-practice/api",
+  "projectType": "application",
+  "targets": {
+    "dev": {
+      "command": ".venv/bin/uvicorn --app-dir apps/api audio_practice.main:app --host 127.0.0.1 --port 8000 --reload --reload-dir apps/api",
+      "continuous": true,
+      "cache": false
+    },
+    "worker": {
+      "command": "PYTHONPATH=apps/api .venv/bin/python -m audio_practice.worker",
+      "continuous": true,
+      "cache": false
+    }
+  }
+}
