@@ -8,6 +8,14 @@ interface CueTimes {
   endMs: number;
 }
 
+/** Start the player briefly during a tap, because iOS then allows playback after the tap. */
+export function unlockPlayer(player: HTMLAudioElement): void {
+  if (player.played.length) return;
+
+  void player.play().catch((): undefined => undefined);
+  player.pause();
+}
+
 /** Play one cue and resolve after playback has stopped. Call this during a tap. */
 export async function playCue(
   player: HTMLAudioElement,

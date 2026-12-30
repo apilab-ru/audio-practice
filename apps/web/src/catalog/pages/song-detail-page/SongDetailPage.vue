@@ -184,14 +184,22 @@ async function updateOfflineRecording(
         <a :href="detail.enrichment.sourceUrl">Data provided by Discogs</a>
       </section>
 
-      <RouterLink
-        v-if="saved?.ready"
-        class="practice-button practice-button-primary song-detail-practice"
-        :to="{ name: 'practice', params: { songId }, query: route.query }"
-      >
-        <AppIcon name="audio-lines" />
-        Shadow and Repeat
-      </RouterLink>
+      <div v-if="saved?.ready" class="song-detail-modes">
+        <RouterLink
+          class="practice-button practice-button-primary"
+          :to="{ name: 'practice', params: { songId }, query: route.query }"
+        >
+          <AppIcon name="audio-lines" />
+          Shadow and Repeat
+        </RouterLink>
+        <RouterLink
+          class="practice-button"
+          :to="{ name: 'karaoke', params: { songId }, query: route.query }"
+        >
+          <AppIcon name="mic" />
+          Karaoke
+        </RouterLink>
+      </div>
 
       <OfflineRecording
         v-if="!catalogPreviewEnabled"

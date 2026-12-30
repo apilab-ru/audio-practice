@@ -3,7 +3,7 @@ import { openSavedLesson } from '../../offline/api/offline-library';
 import type { OfflineLesson } from '../../offline/models/offline-lesson';
 import { createMicrophone, type Microphone } from '../../speech/microphone';
 import { createSpeechRecognizer } from '../../speech/speech-recognizer';
-import { playCue } from '../audio/cue-player';
+import { playCue, unlockPlayer } from '../audio/cue-player';
 import { recordPhrase, type PhraseRecording } from '../audio/phrase-recorder';
 import type { PracticeAttempt } from '../models/practice-attempt';
 import { matchWords, type WordResult } from '../models/word-match';
@@ -231,13 +231,7 @@ export function useShadowPractice(
   /** Wait until the microphone is closed and headphones have returned to stereo. */
   async function switchToStereo(source: HTMLAudioElement, signal: AbortSignal): Promise<void> {
     phase.value = 'switching';
-
-    // iOS allows later playback only after the player has been started during a tap.
-    if (!source.played.length) {
-      void source.play().catch((): undefined => undefined);
-      source.pause();
-    }
-
+    unlockPlayer(source);
     await microphoneClosed;
     signal.throwIfAborted();
     await pause(Math.max(0, microphoneClosedAt + STEREO_SWITCH_MS - performance.now()), signal);

@@ -7,6 +7,7 @@ import chevronDown from '../../assets/icons/chevron-down.svg';
 import chevronRight from '../../assets/icons/chevron-right.svg';
 import download from '../../assets/icons/download.svg';
 import languages from '../../assets/icons/languages.svg';
+import mic from '../../assets/icons/mic.svg';
 import search from '../../assets/icons/search.svg';
 import uploadCloud from '../../assets/icons/upload-cloud.svg';
 
@@ -19,6 +20,7 @@ const icons = {
   'chevron-right': chevronRight,
   download,
   languages,
+  mic,
   search,
   'upload-cloud': uploadCloud,
 };

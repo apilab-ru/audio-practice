@@ -9,6 +9,9 @@ const uploadsPage = (): Promise<typeof import('../uploads/pages/uploads-page')> 
 const practicePage = (): Promise<typeof import('../practice/pages/practice-page')> =>
   import('../practice/pages/practice-page');
 
+const karaokePage = (): Promise<typeof import('../karaoke/pages/karaoke-page')> =>
+  import('../karaoke/pages/karaoke-page');
+
 const audioLab = (): Promise<typeof import('../audio-spike/components/audio-spike-page')> =>
   import('../audio-spike/components/audio-spike-page');
 
@@ -35,6 +38,11 @@ export function createAppRouter(history: RouterHistory = createWebHashHistory())
         path: '/songs/:songId/practice',
         name: 'practice',
         component: () => practicePage().then(({ PracticePage }) => PracticePage),
+      },
+      {
+        path: '/songs/:songId/karaoke',
+        name: 'karaoke',
+        component: () => karaokePage().then(({ KaraokePage }) => KaraokePage),
       },
       { path: '/downloads', name: 'downloads', component: DownloadsPage },
       {

@@ -46,17 +46,28 @@ Practice always plays the saved copy of a lesson. This gives online and offline 
 
 ### Purpose
 
-Let the learner practice continuously and review results by cue after playback.
+Let the learner sing along with the whole song and see which words the app recognized.
 
 ### Requirements
 
-- Play the recording continuously and highlight the active cue.
-- Capture the microphone during playback. Cut the captured audio into cue windows using the playback position. Recognize each window with the Shadow and Repeat recognizer.
-- Show results by cue after the session. Open a selected cue in Shadow and Repeat.
-- Support offline practice with the app open. Locked-screen scoring is outside v1.
+- Open Karaoke from the song page of a downloaded lesson. Play the saved copy so that the mode works like Shadow and Repeat.
+- Open the microphone, then play the recording from the start. Keep both on until the song ends or the learner selects **Finish**.
+- Show the lyrics on a dark screen in large type. Move the active line into view at its start time. Dim the other lines.
+- Highlight each word of the active line after the app recognizes it. Keep the highlights when the line moves on. Use the same word matching as Shadow and Repeat.
+- Cut the captured audio into one window for each cue by the playback position. Start each window shortly before the cue and end it shortly after the cue, because the learner sings slightly late. Recognize the full window after it closes.
+- Stop the live highlights for a line if the device recognizes too slowly. Still check the line after its window closes.
+- Offer **Pause** and **Continue**. Pause and close the microphone when the app moves to the background, playback stops, or the microphone is interrupted. Continue from the same position.
+- Keep the screen awake while the song plays, where the browser supports it.
+- After the song, show the share of matched words and the number of matched, different, and missing words. List the words that the learner missed most often. Show each line with its matched words. Open a selected line in Shadow and Repeat.
+- After **Finish**, count only the lines that ended before that moment. Leave a line out of the result if its recognition failed, and tell the learner.
+- Tell the learner to use headphones. Without them the microphone also hears the singer, and the app can count those words.
+- Support offline practice with the app open. Locked-screen scoring is outside v1. Karaoke results are not stored.
 - Record phone and headphone limitations. Follow the playback leakage results from step 1.
 
 ### Verification
 
-- Test cue boundaries and per-cue scoring with a predictable timed transcript. Verify the jump to the selected cue in Shadow and Repeat.
+- Test cue windows and word statistics with predictable input.
+- Sing with a predictable transcript. Verify the active line, the live highlights, the statistics, and the jump to the selected line in Shadow and Repeat.
+- Pause and verify that the microphone closes. Continue and verify that the song resumes from the same position.
 - Verify simultaneous playback and capture with headphones on both target phones in airplane mode. Repeat without headphones and document the effect of playback leakage.
+- Sing a full song on both phones. Record how many correctly sung words the model misses, because it was trained on speech.

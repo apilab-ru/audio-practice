@@ -79,6 +79,11 @@
   }
 }
 
-.song-detail-practice {
-  width: 100%;
+.song-detail-modes {
+  display: grid;
+  gap: 0.6rem;
+
+  & .practice-button {
+    min-height: 3rem;
+  }
 }

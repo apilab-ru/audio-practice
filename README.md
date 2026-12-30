@@ -128,7 +128,8 @@ building the web app.
 Open a lesson and select **Download for offline**. The service worker saves
 the full recording and timed cues on this device. Open **Downloads** while
 offline to read the subtitles or remove a saved copy. Select **Shadow and
-Repeat** or a subtitle line to practice. Use localhost or trusted HTTPS.
+Repeat** or a subtitle line to practice. Select **Karaoke** to sing the whole
+song and see word statistics. Use headphones for Karaoke. Use localhost or trusted HTTPS.
 Practice needs a connection to load the speech model.
 
 ### Local HTTPS

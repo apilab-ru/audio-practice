@@ -1,6 +1,6 @@
-const START_TIMEOUT_MS = 5_000;
+import type { Samples } from './samples';
 
-type Samples = Float32Array<ArrayBuffer>;
+const START_TIMEOUT_MS = 5_000;
 
 export interface MicrophoneCapture {
   sampleRate: number;

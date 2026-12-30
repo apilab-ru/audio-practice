@@ -1,12 +1,11 @@
 import type { Microphone, MicrophoneCapture } from '../../speech/microphone';
+import { joinSamples, type Samples } from '../../speech/samples';
 import { createFinishDetector, measureLevel } from './finish-detector';
 
 const LEVEL_FRAME_MS = 30;
 const SILENCE_LIMIT_MS = 10_000;
 const RECORDING_LIMIT_MS = 45_000;
 const PROGRESS_INTERVAL_MS = 500;
-
-type Samples = Float32Array<ArrayBuffer>;
 
 export interface PhraseRecording {
   samples: Samples;
@@ -18,19 +17,6 @@ interface RecordingEvents {
   started: (finish: () => void) => void;
   /** Receives a copy of the audio so far while the learner speaks. */
   progressed: (recording: PhraseRecording) => void;
-}
-
-/** Join the recorded blocks into one buffer. */
-function joinSamples(blocks: Samples[]): Samples {
-  const samples = new Float32Array(blocks.reduce((count, block) => count + block.length, 0));
-  let offset = 0;
-
-  for (const block of blocks) {
-    samples.set(block, offset);
-    offset += block.length;
-  }
-
-  return samples;
 }
 
 /** Record one phrase. The microphone opens for this phrase only and always closes afterwards. */

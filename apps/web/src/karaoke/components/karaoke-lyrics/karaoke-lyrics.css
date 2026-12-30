@@ -1,0 +1,49 @@
+.karaoke-lyrics {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+  overflow-y: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(transparent, #000 14%, #000 72%, transparent);
+
+  & ol {
+    display: grid;
+    gap: clamp(1.4rem, 4.5dvh, 2.4rem);
+    padding: 26cqh 0 64cqh;
+    margin: 0;
+    list-style: none;
+    text-align: center;
+  }
+
+  & li {
+    opacity: 0.22;
+    transition: opacity 400ms ease-out;
+
+    &[data-place='active'] {
+      opacity: 1;
+    }
+
+    &[data-place='next'] {
+      opacity: 0.5;
+    }
+
+    &[data-place='past'] {
+      opacity: 0.35;
+    }
+  }
+
+  & .spoken-phrase {
+    font-size: clamp(1.7rem, 7.6vw, 2.6rem);
+    line-height: 1.25;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    & li {
+      transition: none;
+    }
+  }
+}

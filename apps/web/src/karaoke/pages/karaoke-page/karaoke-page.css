@@ -1,0 +1,97 @@
+body:has(.karaoke) {
+  background: #1f2422;
+}
+
+.karaoke {
+  --practice-bg: #1f2422;
+  --practice-surface: #2a302d;
+  --practice-border: #414a46;
+  --practice-ink: #f1f4f2;
+  --practice-muted: #a9b5af;
+  --practice-accent: #6fe0b4;
+  --practice-tint: #23483b;
+  --practice-error: #ffab8a;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-bottom: 0;
+  color-scheme: dark;
+
+  /* The lyrics scroll inside the screen. The result scrolls with the page. */
+  &:has(.karaoke-lyrics) {
+    height: 100dvh;
+  }
+}
+
+.karaoke-header {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+
+  & p {
+    color: var(--practice-muted);
+    font-size: 0.86rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+.karaoke-back {
+  min-width: 2.625rem;
+  padding-inline: 0.5rem;
+}
+
+.karaoke-missing {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.karaoke-controls {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: 0.6rem;
+  margin-top: auto;
+  padding-block: 0.75rem max(0.75rem, env(safe-area-inset-bottom));
+  background: var(--practice-bg);
+  text-align: center;
+
+  & p {
+    color: var(--practice-muted);
+    font-size: 0.86rem;
+  }
+
+  & p[role='alert'] {
+    color: var(--practice-error);
+  }
+
+  & progress {
+    width: 100%;
+    height: 0.25rem;
+    appearance: none;
+    border-radius: 99px;
+    overflow: hidden;
+    background: var(--practice-border);
+
+    &::-webkit-progress-bar {
+      background: var(--practice-border);
+    }
+
+    &::-webkit-progress-value {
+      background: var(--practice-accent);
+    }
+
+    &::-moz-progress-bar {
+      background: var(--practice-accent);
+    }
+  }
+}
+
+.karaoke-actions {
+  display: flex;
+  gap: 0.6rem;
+
+  & .practice-button {
+    flex: 1;
+    min-height: 3rem;
+  }
+}

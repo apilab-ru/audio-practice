@@ -172,6 +172,19 @@ async function openPractice(page: Page, origin: string): Promise<void> {
   await expect(page.getByRole('button', { name: 'Listen and repeat' })).toBeEnabled();
 }
 
+/** Save the lesson and open its karaoke page. */
+async function openKaraoke(page: Page, origin: string): Promise<void> {
+  await page.goto(`${origin}/#/songs/practice-example`);
+  await page.getByRole('button', { name: 'Download for offline' }).click();
+  await page.getByRole('link', { name: 'Karaoke' }).click();
+  await expect(page.getByRole('button', { name: 'Start singing' })).toBeEnabled();
+}
+
+/** Read the playback position of the song in seconds. */
+function readPlayerPosition(page: Page): Promise<number> {
+  return page.evaluate(() => document.querySelector('audio')?.currentTime ?? 0);
+}
+
 test('scores phrases, offers retry, replay and skip, and restores progress', async ({ page }) => {
   const speech = { heard: 'THE MORNING TRAIN IS WAITING' };
   const { server, origin } = await startServer(speech);
@@ -379,6 +392,71 @@ test('marks the current phrase in the subtitles and opens practice at any line',
     await expect.poll(() => readStoredCue(page)).toBe('2');
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Phrase 2 of 2' })).toBeVisible();
+  } finally {
+    server.close();
+  }
+});
+
+test('sings along, highlights the words, and shows word statistics', async ({ page }) => {
+  const speech = { heard: 'THE MORNING' };
+  const { server, origin } = await startServer(speech);
+
+  try {
+    await replaceMicrophone(page);
+    await openKaraoke(page, origin);
+    const active = page.locator('[aria-current="true"]');
+    const highlighted = page.locator('.spoken-phrase-matched');
+    const controls = page.getByRole('group', { name: 'Karaoke controls' });
+
+    await page.getByRole('button', { name: 'Start singing' }).click();
+    await expect(active).toHaveText('The morning train is waiting.');
+    await expect(highlighted).toHaveText(['The', 'morning']);
+    expect(await readLog(page, (log) => log.openTracks())).toBe(1);
+
+    await controls.getByRole('button', { name: 'Pause' }).click();
+    await expect.poll(() => readLog(page, (log) => log.openTracks())).toBe(0);
+    const pausedAt = await readPlayerPosition(page);
+    expect(pausedAt).toBeGreaterThan(0);
+    await controls.getByRole('button', { name: 'Continue' }).click();
+    await expect.poll(() => readPlayerPosition(page)).toBeGreaterThan(pausedAt);
+
+    await expect(active).toHaveText('We have time to find a seat.');
+    speech.heard = 'WE HAVE TIME TO FIND';
+    await expect(page.getByRole('heading', { name: 'Your result' })).toBeFocused();
+    await expect(page.getByText('58%')).toBeVisible();
+    await expect(page.getByText('7 of 12 words matched')).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Words to practice' })).toContainText(
+      /seat\s*0 of 1/,
+    );
+    expect(await readLog(page, (log) => log.openTracks())).toBe(0);
+
+    const lines = page.getByRole('list', { name: 'Lines' }).getByRole('link');
+    await expect(lines).toHaveText([/waiting\.\s*2 of 5/, /seat\.\s*5 of 7/]);
+    await lines.nth(1).click();
+    await expect(page.getByRole('heading', { name: 'Phrase 2 of 2' })).toBeVisible();
+  } finally {
+    server.close();
+  }
+});
+
+test('finishes karaoke early and counts only the lines that ended', async ({ page }) => {
+  const { server, origin } = await startServer({ heard: 'THE MORNING TRAIN IS WAITING' });
+
+  try {
+    await replaceMicrophone(page);
+    await openKaraoke(page, origin);
+    await page.getByRole('button', { name: 'Start singing' }).click();
+    await page.getByRole('button', { name: 'Finish' }).click();
+    await expect(page.getByRole('alert')).toHaveText('Sing at least one line to see a result.');
+
+    await page.getByRole('button', { name: 'Start singing' }).click();
+    await expect.poll(() => readPlayerPosition(page)).toBeGreaterThan(1.2);
+    await page.getByRole('button', { name: 'Finish' }).click();
+    await expect(page.getByText('5 of 5 words matched')).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Lines' }).getByRole('link')).toHaveCount(1);
+
+    await page.getByRole('button', { name: 'Sing again' }).click();
+    await expect(page.locator('[aria-current="true"]')).toHaveText('The morning train is waiting.');
   } finally {
     server.close();
   }
