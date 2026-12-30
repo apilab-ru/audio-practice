@@ -16,6 +16,9 @@ export async function playCue(
 ): Promise<void> {
   const start = cue.startMs / 1000;
   const end = cue.endMs / 1000;
+  const stop = (): void => player.pause();
+  // Stop at once, because the next round can start the same player in this tap.
+  signal.addEventListener('abort', stop);
   player.currentTime = start;
 
   try {
@@ -27,7 +30,9 @@ export async function playCue(
 
     await reachCueEnd(player, end, signal);
   } finally {
-    player.pause();
+    signal.removeEventListener('abort', stop);
+
+    if (!signal.aborted) stop();
   }
 }
 

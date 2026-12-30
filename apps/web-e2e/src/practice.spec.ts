@@ -259,6 +259,48 @@ test('highlights the words of the phrase while the learner repeats them', async 
   }
 });
 
+test('replays the phrase at any time', async ({ page }) => {
+  const { server, origin } = await startServer({ heard: 'THE MORNING TRAIN IS WAITING' });
+
+  try {
+    await replaceMicrophone(page);
+    await openPractice(page, origin);
+    const replay = page.getByRole('button', { name: 'Replay phrase' });
+    const ok = page.getByRole('button', { name: 'OK' });
+    const status = page.getByRole('status');
+
+    await expect(replay).toBeEnabled();
+    await page.getByRole('button', { name: 'Listen and repeat' }).click();
+    await expect(status).toHaveText('Listen…');
+    await page.waitForTimeout(500);
+    await replay.click();
+    await expect(status).toHaveText('Listen…');
+    await expect(ok).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    const [stoppedAt] = await readLog(page, (log) => log.positions);
+    expect(stoppedAt).toBeGreaterThan(0.9);
+
+    await replay.click();
+    await expect(status).toHaveText('Listen…');
+    expect(await readLog(page, (log) => log.openTracks())).toBe(0);
+    await expect(ok).toBeVisible();
+    expect(await readLog(page, (log) => log.playerWasPaused)).toEqual([true, true]);
+    await ok.click();
+    await expect(page.getByText('Attempts for this phrase: 1.')).toBeVisible();
+    await expect(replay).toBeEnabled();
+
+    await replay.click();
+    await expect(status).toHaveText('Listen…');
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await expect(page.getByRole('heading', { name: 'Phrase 2 of 2' })).toBeVisible();
+    await expect(ok).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(replay).toBeEnabled();
+  } finally {
+    server.close();
+  }
+});
+
 test('finishes after the learner stops speaking and closes the microphone on leaving', async ({
   page,
 }) => {

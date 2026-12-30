@@ -106,25 +106,24 @@ watch(phase, async (): Promise<void> => {
             >
               Listen and repeat
             </button>
-            <template v-else>
-              <button
-                class="practice-button shadow-practice-primary"
-                type="button"
-                :disabled="!canStart"
-                @click="practice(false)"
-              >
-                Try again
-              </button>
-              <button
-                class="practice-button"
-                type="button"
-                :disabled="!canStart"
-                @click="practice(true)"
-              >
-                Replay phrase
-              </button>
-            </template>
+            <button
+              v-else
+              class="practice-button shadow-practice-primary"
+              type="button"
+              :disabled="!canStart"
+              @click="practice(false)"
+            >
+              Try again
+            </button>
           </template>
+          <button
+            class="practice-button"
+            type="button"
+            :disabled="!canStart"
+            @click="practice(true)"
+          >
+            Replay phrase
+          </button>
           <button
             v-if="!isLastCue"
             class="practice-button"
