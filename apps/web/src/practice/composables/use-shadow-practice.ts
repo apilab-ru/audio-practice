@@ -72,6 +72,7 @@ function pause(durationMs: number, signal: AbortSignal): Promise<void> {
 export function useShadowPractice(
   songId: string,
   player: Ref<HTMLAudioElement | undefined>,
+  requestedCueId?: string,
 ): ShadowPractice {
   const lesson = ref<OfflineLesson>();
   const lessonState = ref<LessonState>('loading');
@@ -112,7 +113,7 @@ export function useShadowPractice(
     }
   }
 
-  /** Open the saved copy and return to the last cue. */
+  /** Open the saved copy at the requested cue or at the last one. */
   async function openLesson(): Promise<void> {
     const saved = await openSavedLesson(songId).catch((): undefined => undefined);
 
@@ -124,17 +125,16 @@ export function useShadowPractice(
       return;
     }
 
+    let startCueId = requestedCueId;
+
     try {
       const progress = await loadProgress(songId);
+      startCueId ??= progress.cueId;
       const phrases = new Map(saved.lesson.cues.map(({ id, text }) => [id, text]));
       attempts.value = progress.attempts.map((attempt) => ({
         ...attempt,
         words: matchWords(phrases.get(attempt.cueId) ?? '', attempt.transcript),
       }));
-      cueIndex.value = Math.max(
-        0,
-        saved.lesson.cues.findIndex(({ id }) => id === progress.cueId),
-      );
     } catch {
       progressSaved.value = false;
     }
@@ -142,6 +142,11 @@ export function useShadowPractice(
     if (disposed) return;
 
     lesson.value = saved.lesson;
+    cueIndex.value = Math.max(
+      0,
+      saved.lesson.cues.findIndex(({ id }) => id === startCueId),
+    );
+    void store(saveCurrentCue(songId, saved.lesson.cues[cueIndex.value].id));
     audioUrl.value = URL.createObjectURL(saved.audio);
     phase.value = latestAttempt.value ? 'result' : 'ready';
     lessonState.value = 'ready';

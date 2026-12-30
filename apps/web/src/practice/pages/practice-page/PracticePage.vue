@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { AppIcon } from '../../../shared/components/app-icon';
 import { SpokenPhrase } from '../../components/spoken-phrase';
 import { WordResults } from '../../components/word-results';
@@ -18,7 +18,9 @@ const STATUS: Record<PracticePhase, string> = {
 };
 
 const route = useRoute();
+const router = useRouter();
 const songId = String(route.params.songId ?? '');
+const requestedCueId = route.query.cue ? String(route.query.cue) : undefined;
 const songLink = computed(() => ({ name: 'song', params: { songId }, query: route.query }));
 const player = ref<HTMLAudioElement>();
 const actions = ref<HTMLElement>();
@@ -41,7 +43,7 @@ const {
   practice,
   finish,
   openCue,
-} = useShadowPractice(songId, player);
+} = useShadowPractice(songId, player, requestedCueId);
 
 const canStart = computed(() => recognizerState.value === 'ready');
 const isWaiting = computed(() => ['ready', 'result', 'retry'].includes(phase.value));
@@ -62,6 +64,11 @@ function pressPrimary(): void {
     finish();
   }
 }
+
+// The address names a phrase only for opening it. A reload then returns to the latest phrase.
+onMounted((): void => {
+  if (requestedCueId) void router.replace({ query: { ...route.query, cue: undefined } });
+});
 
 // The pressed button can disappear. Move focus to the next action so that keyboard use continues.
 watch(phase, async (): Promise<void> => {
@@ -137,7 +144,7 @@ watch(phase, async (): Promise<void> => {
         aria-label="Practice controls"
       >
         <button
-          class="practice-button shadow-practice-primary"
+          class="practice-button practice-button-primary shadow-practice-primary"
           type="button"
           :disabled="!primaryEnabled"
           @click="pressPrimary"

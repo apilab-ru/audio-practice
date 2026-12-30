@@ -11,6 +11,8 @@ import {
 } from '../../../offline/api/offline-library';
 import { OfflineRecording } from '../../../offline/components/offline-recording';
 import type { SavedLesson } from '../../../offline/models/offline-lesson';
+import { LessonSubtitles } from '../../../practice/components/lesson-subtitles';
+import { useLessonPosition } from '../../../practice/composables/use-lesson-position';
 import { SongCover } from '../../components/song-cover';
 import { previewCatalog } from '../../data/preview-catalog';
 import { fromSavedLesson } from '../../../offline/models/offline-lesson';
@@ -26,6 +28,7 @@ const backLink = computed(() => {
   return { name: 'catalog', query: route.query };
 });
 const songId = computed(() => String(route.params.songId ?? ''));
+const currentCueId = useLessonPosition(songId);
 const detail = ref<ApiSongDetail>();
 const saved = ref<SavedLesson>();
 const downloadBusy = ref(false);
@@ -181,6 +184,15 @@ async function updateOfflineRecording(
         <a :href="detail.enrichment.sourceUrl">Data provided by Discogs</a>
       </section>
 
+      <RouterLink
+        v-if="saved?.ready"
+        class="practice-button practice-button-primary song-detail-practice"
+        :to="{ name: 'practice', params: { songId }, query: route.query }"
+      >
+        <AppIcon name="audio-lines" />
+        Shadow and Repeat
+      </RouterLink>
+
       <OfflineRecording
         v-if="!catalogPreviewEnabled"
         :saved="saved"
@@ -191,17 +203,15 @@ async function updateOfflineRecording(
         @remove="removeRecording"
       />
       <section v-else class="practice-panel song-detail-availability">
-        <h2>Offline playback</h2>
+        <h2>Offline download</h2>
         <p>The recording and downloads are unavailable for this preview song.</p>
       </section>
-      <RouterLink
+      <LessonSubtitles
         v-if="saved?.ready"
-        class="practice-button song-detail-practice"
-        :to="{ name: 'practice', params: { songId }, query: route.query }"
-      >
-        <AppIcon name="audio-lines" />
-        Shadow and Repeat
-      </RouterLink>
+        :song-id="songId"
+        :cues="saved.lesson.cues"
+        :current-cue-id="currentCueId"
+      />
     </template>
     <p v-else-if="status === 'loading'" class="practice-panel" role="status">Loading song…</p>
     <div v-else-if="status === 'failed'" class="practice-panel">

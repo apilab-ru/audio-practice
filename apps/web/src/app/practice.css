@@ -58,9 +58,27 @@ body:has(.practice-page) {
   border-radius: 0.7rem;
   padding: 0.5rem 0.9rem;
   background: var(--practice-surface);
+  color: var(--practice-ink);
+  font: inherit;
+  font-size: 0.95rem;
   font-weight: 700;
 
   &:hover {
     background: var(--practice-tint);
+  }
+}
+
+.practice-button-primary {
+  min-height: 3rem;
+  border-color: var(--practice-accent);
+  background: var(--practice-accent);
+  color: var(--practice-surface);
+
+  &:hover {
+    background: color-mix(in srgb, var(--practice-accent), black 15%);
+  }
+
+  &:disabled {
+    opacity: 0.55;
   }
 }

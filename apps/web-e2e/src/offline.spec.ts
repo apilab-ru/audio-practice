@@ -39,7 +39,7 @@ async function serveAsset(path: string, response: ServerResponse): Promise<void>
   }
 }
 
-test('retries an interrupted save, opens and seeks offline, then removes the local copy', async ({
+test('retries an interrupted save, opens the phrase offline, then removes the local copy', async ({
   context,
   page,
 }) => {
@@ -102,9 +102,10 @@ test('retries an interrupted save, opens and seeks offline, then removes the loc
       )
       .toBe(192);
     await reopened.getByRole('link', { name: /Offline recording/ }).click();
-    await expect(reopened.getByText('Practice this phrase.')).toBeVisible();
+    await reopened.getByText('Subtitles').click();
+    await reopened.getByRole('link', { name: 'Practice this phrase.' }).click();
 
-    const player = reopened.getByLabel('Saved recording');
+    const player = reopened.locator('audio');
     await expect
       .poll(() => player.evaluate((audio) => (audio as HTMLAudioElement).duration))
       .toBeGreaterThan(4);
@@ -120,6 +121,7 @@ test('retries an interrupted save, opens and seeks offline, then removes the loc
         if (new URL(entry.url).pathname.startsWith('/__offline/media/')) await cache.delete(entry);
       }
     });
+    await reopened.getByRole('link', { name: 'Back to song' }).click();
     await reopened.getByRole('link', { name: 'Back to downloads' }).click();
     await expect(reopened.getByText('Download incomplete')).toBeVisible();
     await reopened.getByRole('link', { name: /Offline recording/ }).click();

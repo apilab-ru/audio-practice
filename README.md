@@ -123,12 +123,13 @@ to choose the recording volume. The local default is `tmp/media`.
 To run the Vue-only preview, set `VITE_CATALOG_PREVIEW=true` before starting or
 building the web app.
 
-### Offline playback
+### Offline lessons
 
 Open a lesson and select **Download for offline**. The service worker saves
 the full recording and timed cues on this device. Open **Downloads** while
-offline to listen, seek or remove a saved copy. Use localhost or trusted
-HTTPS. Offline playback is available independently of speech recognition.
+offline to read the subtitles or remove a saved copy. Select **Shadow and
+Repeat** or a subtitle line to practice. Use localhost or trusted HTTPS.
+Practice needs a connection to load the speech model.
 
 ### Local HTTPS
 

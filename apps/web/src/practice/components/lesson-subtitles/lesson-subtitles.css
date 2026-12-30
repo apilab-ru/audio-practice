@@ -1,0 +1,96 @@
+.lesson-subtitles {
+  margin-top: 0.5rem;
+  padding: 0;
+
+  & summary {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 3.5rem;
+    border-radius: 1rem;
+    padding: 0.6rem 0.85rem;
+    background: var(--practice-surface);
+    list-style: none;
+    cursor: pointer;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    & .app-icon {
+      color: var(--practice-muted);
+    }
+  }
+
+  &[open] summary {
+    border-bottom: 1px solid var(--practice-border);
+    border-radius: 1rem 1rem 0 0;
+
+    & .app-icon {
+      transform: rotate(180deg);
+    }
+  }
+
+  & ol {
+    padding: 0.4rem;
+    margin: 0;
+    list-style: none;
+  }
+
+  & a {
+    display: grid;
+    grid-template-columns: 1.5rem minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: baseline;
+    min-height: 2.75rem;
+    border-radius: 0.6rem;
+    padding: 0.6rem 0.45rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    scroll-margin-top: 4.5rem;
+
+    &:hover {
+      background: var(--practice-bg);
+    }
+
+    &[aria-current] {
+      background: var(--practice-tint);
+
+      & .lesson-subtitles-number {
+        color: var(--practice-accent);
+        font-weight: 700;
+      }
+
+      & .lesson-subtitles-text {
+        font-weight: 600;
+      }
+    }
+  }
+}
+
+.lesson-subtitles-title {
+  display: block;
+  font-weight: 750;
+}
+
+.lesson-subtitles-position,
+.lesson-subtitles-number {
+  color: var(--practice-muted);
+  font-size: 0.86rem;
+}
+
+.lesson-subtitles-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.lesson-subtitles-marker {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--practice-accent);
+  font-size: 0.8rem;
+}

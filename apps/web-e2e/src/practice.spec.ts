@@ -342,6 +342,48 @@ test('shows a word heard as two words as one difference', async ({ page }) => {
   }
 });
 
+test('marks the current phrase in the subtitles and opens practice at any line', async ({
+  page,
+}) => {
+  const { server, origin } = await startServer({ heard: '' });
+
+  try {
+    await replaceMicrophone(page);
+    await openPractice(page, origin);
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await expect.poll(() => readStoredCue(page)).toBe('2');
+    await page.getByRole('link', { name: 'Back to song' }).click();
+
+    const lines = page.getByRole('list', { name: 'Phrases' }).getByRole('link');
+    const summary = page.getByText('Subtitles');
+    await expect(page.getByText('Stopped at phrase 2 of 2')).toBeVisible();
+    await expect(page.locator('audio')).toHaveCount(0);
+    await expect(lines).toHaveCount(0);
+
+    await summary.click();
+    await expect(lines).toHaveCount(2);
+    await expect(page.locator('[aria-current="true"]')).toHaveText(
+      /We have time to find a seat\.\s*You stopped here/,
+    );
+    await summary.click();
+    await expect(lines).toHaveCount(0);
+
+    await summary.focus();
+    await page.keyboard.press('Enter');
+    await lines.first().click();
+    await expect(page.getByRole('heading', { name: 'Phrase 1 of 2' })).toBeVisible();
+    await expect(page.getByText('The morning train is waiting.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Listen and repeat' })).toBeEnabled();
+
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await expect.poll(() => readStoredCue(page)).toBe('2');
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Phrase 2 of 2' })).toBeVisible();
+  } finally {
+    server.close();
+  }
+});
+
 test.describe('on a phone', () => {
   for (const viewport of [
     { width: 390, height: 844 },

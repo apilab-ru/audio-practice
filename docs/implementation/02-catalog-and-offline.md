@@ -45,7 +45,7 @@ Make a downloaded lesson available after the browser restarts without a network 
 
 - Cache the app shell while online. Cache recognition assets when an offline practice mode uses them.
 - Use the service worker to download the complete song file and store it with song metadata and cues in Cache Storage. Expose the lesson in Downloads after its files are stored.
-- Open saved lessons from Downloads when the API is unreachable. Show the saved cues alongside the audio player.
+- Open saved lessons from Downloads when the API is unreachable. Show the saved cues in a collapsible subtitle list. Play the recording in Shadow and Repeat. Do not show a separate audio player.
 - Create a local Blob URL from the stored file for playback and seeking. Release the URL when the player no longer uses it.
 - Reuse a model version across lessons. Keep shared model assets available while a completed download references them.
 - Show **Ready offline** for playback only after the app shell, lesson metadata, cues, and recording are stored. Report interruption and allow retry.
@@ -55,6 +55,6 @@ Make a downloaded lesson available after the browser restarts without a network 
 ### Verification
 
 - Download a lesson, close the browser, enable airplane mode, and reopen the installed PWA on both target phones.
-- Open the lesson, seek within its audio, and resume progress once Shadow and Repeat is available.
+- Open the lesson, select a subtitle line, and verify that its phrase is ready to play in Shadow and Repeat.
 - Interrupt a download and retry it. Simulate a missing media file and verify that the app stops showing **Ready offline**.
 - Download two lessons, remove one, and verify that the other still opens offline. Repeat with a shared model once an offline practice mode uses it.

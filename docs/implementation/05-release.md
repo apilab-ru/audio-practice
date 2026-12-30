@@ -15,7 +15,7 @@ Give both phones a trusted HTTPS address before practice work depends on them.
 
 ### Verification
 
-- Verify catalog search, full-file download, and offline seeking on the deployment.
+- Verify catalog search, full-file download, and opening practice from a subtitle line offline on the deployment.
 - Verify that PostgreSQL and stored media survive a service restart.
 - Open the speech lab on both phones and grant microphone access.
 
@@ -35,6 +35,6 @@ Deploy a working portfolio demo and verify its supported online and offline flow
 
 - Run lint, unit tests, the production build, and browser tests in CI.
 - Apply Alembic migrations to a clean test database. Run catalog, upload, worker, and publication regression checks.
-- For Release 1, verify catalog search, full-file download, offline seeking, and offline practice on the HTTPS deployment.
+- For Release 1, verify catalog search, full-file download, opening practice from a subtitle line, and offline practice on the HTTPS deployment.
 - For Release 2, also verify Google sign-in and upload publication and withdrawal.
 - Record the physical iPhone and Android results for the practice modes included in the release.

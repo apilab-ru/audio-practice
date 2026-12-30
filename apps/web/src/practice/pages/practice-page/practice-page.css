@@ -67,11 +67,4 @@
 
 .shadow-practice-actions .shadow-practice-primary {
   grid-column: 1 / -1;
-  border-color: var(--practice-accent);
-  background: var(--practice-accent);
-  color: var(--practice-surface);
-
-  &:hover {
-    background: color-mix(in srgb, var(--practice-accent), black 15%);
-  }
 }

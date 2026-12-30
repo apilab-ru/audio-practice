@@ -2,6 +2,7 @@
 import arrowLeft from '../../assets/icons/arrow-left.svg';
 import audioLines from '../../assets/icons/audio-lines.svg';
 import captions from '../../assets/icons/captions.svg';
+import check from '../../assets/icons/check.svg';
 import chevronDown from '../../assets/icons/chevron-down.svg';
 import chevronRight from '../../assets/icons/chevron-right.svg';
 import download from '../../assets/icons/download.svg';
@@ -13,6 +14,7 @@ const icons = {
   'arrow-left': arrowLeft,
   'audio-lines': audioLines,
   captions,
+  check,
   'chevron-down': chevronDown,
   'chevron-right': chevronRight,
   download,
