@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -28,8 +29,8 @@ jobs:
           KNOWN_HOSTS: ${{ vars.AUDIO_PRACTICE_DEPLOY_KNOWN_HOSTS }}
           RELEASE: ${{ github.sha }}
         run: |
-          if [ "$RELEASE" != "$(git rev-parse origin/developing)" ]; then
-            echo 'A newer commit is already on developing.'
+          if [ "$RELEASE" != "$(git rev-parse origin/main)" ]; then
+            echo 'A newer commit is already on main.'
             exit 0
           fi
           test -n "$DEPLOY_KEY"

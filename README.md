@@ -30,7 +30,7 @@ CI runs the same checks on each push and pull request.
 ### Production
 
 The frontend lives at [record.apilab.ru](https://record.apilab.ru/). The API
-uses `/api/` on the same origin. After CI passes for a push to `developing`,
+uses `/api/` on the same origin. After CI passes for a push to `main`,
 GitHub Actions sends the release to the VPS. The release receiver builds both
 images, applies Alembic migrations and checks the frontend and API.
 

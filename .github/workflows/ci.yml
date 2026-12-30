@@ -99,7 +99,7 @@ jobs:
           retention-days: 7
 
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/developing'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: checks
     uses: ./.github/workflows/deploy.yml
     secrets:
