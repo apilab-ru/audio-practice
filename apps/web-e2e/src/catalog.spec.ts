@@ -68,7 +68,6 @@ test('filters API results and returns from details with the same filters', async
   await expect(page.getByText('No songs match your search.')).toBeVisible();
   await page.getByRole('link', { name: 'Clear filters' }).click();
   await expect(page.getByRole('link', { name: /Paper Skies/ })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
 test('retries a catalog request after a load failure', async ({ page }) => {

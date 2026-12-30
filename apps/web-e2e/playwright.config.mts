@@ -51,6 +51,8 @@ export default defineConfig({
 
     {
       name: 'firefox',
+      // Firefox cannot play or record sound on the CI machine.
+      testIgnore: '**/practice.spec.ts',
       use: { ...devices['Desktop Firefox'] },
     },
 
