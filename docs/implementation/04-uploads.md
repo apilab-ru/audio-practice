@@ -51,6 +51,7 @@ Let an uploader follow processing and fix recoverable problems with the same rec
 - Ask for the title, artist, and optional album when the uploader checks the song details.
 - When asking for song details, show cover art to the owner. Use the art embedded in the file, then Cover Art Archive by artist and album. If the album is empty or has no cover, search the archive by the title of the Discogs release, then by the title of the song, because a single usually has the same title. If the archive is unavailable, try again the next time the cover is requested. Show a placeholder when no source has a cover. Show published songs with cover art from the same sources. Save a found image with the media, hide it after withdrawal, and remove it on deletion.
 - List the owner's recordings with the same row as the catalog: cover, title, artist, and duration when known. Highlight the selected recording.
+- Save the lesson on the uploader's device as soon as it is published, so that practice needs no separate download. If the uploader left the upload screen, save it when they next open the uploads or the song. Offer the download button if the save fails. Do not save the lesson again after the uploader removes the download.
 - Restore the current upload after a reload on the same device. Let uploaders return to an earlier upload from their upload list.
 - Show the artist next to the title of the current recording.
 - Prompt for metadata correction when requested by the API. Offer SRT if matching still fails. Let the uploader edit the song details again at that step, and repeat the Discogs and subtitle searches after saving. Show SRT errors and allow another submission.
@@ -74,6 +75,7 @@ The v1 upload flow has no timing preview and no separate local lyrics import.
 
 - Upload a recording, correct its metadata, submit an invalid SRT, and recover with a valid SRT without uploading the audio again.
 - Correct a wrong album while the upload waits for subtitles. Verify that the searches run again and that the release information appears.
+- Upload a recording and verify that its song page is ready to practice without a download. Leave the upload screen during processing and verify the same.
 - Verify that a published entry can be opened from search and that withdrawing it removes public access.
 - Verify that the owner can generate a draft without publishing, edit it in the text area, and submit it. Verify that a validation error keeps the edits.
 

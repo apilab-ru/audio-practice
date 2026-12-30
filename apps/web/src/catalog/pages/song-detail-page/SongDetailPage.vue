@@ -5,12 +5,15 @@ import { isCatalogPreviewEnabled } from '../../../shared/api/catalog-config';
 import { AppIcon } from '../../../shared/components/app-icon';
 import { getCatalogSong, type ApiSongDetail } from '../../api/catalog-client';
 import {
+  findRunningSave,
   openSavedLesson,
   removeSavedLesson,
   saveLesson,
 } from '../../../offline/api/offline-library';
 import { OfflineRecording } from '../../../offline/components/offline-recording';
 import type { SavedLesson } from '../../../offline/models/offline-lesson';
+import { listUploads } from '../../../uploads/api/uploads-client';
+import { hasUploadsToSave, savePublishedUploads } from '../../../uploads/storage/device-saves';
 import { LessonSubtitles } from '../../../practice/components/lesson-subtitles';
 import { useLessonPosition } from '../../../practice/composables/use-lesson-position';
 import { ReleaseInformation } from '../../components/release-information';
@@ -59,6 +62,7 @@ if (!catalogPreviewEnabled) {
       detail.value = undefined;
       saved.value = undefined;
       downloadError.value = '';
+      const running = findRunningSave(id);
 
       try {
         const cached = await openSavedLesson(id);
@@ -85,12 +89,33 @@ if (!catalogPreviewEnabled) {
 
         detail.value = result;
         status.value = 'loaded';
+
+        if (!saved.value) await followUploadSave(id, request.signal, running);
       } catch {
         if (!request.signal.aborted) status.value = 'failed';
       }
     },
     { immediate: true },
   );
+}
+
+/** Show the save that follows an upload from this device, and start it if it is still due. */
+async function followUploadSave(
+  id: string,
+  signal: AbortSignal,
+  running?: Promise<SavedLesson | undefined>,
+): Promise<void> {
+  if (!running && hasUploadsToSave()) {
+    try {
+      savePublishedUploads(await listUploads());
+    } catch {
+      // The download button remains available, for example after signing out.
+    }
+  }
+
+  const save = running ?? findRunningSave(id);
+
+  if (save && !signal.aborted) await updateOfflineRecording(() => save);
 }
 
 /** Save the lesson to the device through the service worker. */

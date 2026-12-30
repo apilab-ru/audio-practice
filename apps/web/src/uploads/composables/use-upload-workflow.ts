@@ -15,6 +15,7 @@ import {
   type UploadDetail,
   type UploadMetadata,
 } from '../api/uploads-client';
+import { rememberUpload, savePublishedUploads } from '../storage/device-saves';
 
 interface UploadWorkflow {
   user: Ref<string | undefined>;
@@ -49,6 +50,7 @@ export function useUploadWorkflow(): UploadWorkflow {
   const error = ref('');
   watch(upload, (item): void => {
     if (item) {
+      savePublishedUploads([item]);
       const position = uploads.value.findIndex(({ uploadId }) => uploadId === item.uploadId);
 
       if (position < 0) {
@@ -110,6 +112,7 @@ export function useUploadWorkflow(): UploadWorkflow {
     if (!user.value) return;
 
     uploads.value = await listUploads();
+    savePublishedUploads(uploads.value);
     uploadId.value = localStorage.getItem(storageKey()) ?? undefined;
     await loadUpload();
   }
@@ -181,6 +184,7 @@ export function useUploadWorkflow(): UploadWorkflow {
     submitAudio: (data: FormData): Promise<void> =>
       perform(async (): Promise<void> => {
         const receipt = await createUpload(data);
+        rememberUpload(receipt.uploadId);
         uploadId.value = receipt.uploadId;
 
         localStorage.setItem(storageKey(), receipt.uploadId);

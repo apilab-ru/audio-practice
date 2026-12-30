@@ -2,6 +2,7 @@ import type { SavedLesson } from '../models/offline-lesson';
 
 const OFFLINE_TIMEOUT_MS = 120_000;
 const WORKER_START_TIMEOUT_MS = 15_000;
+const runningSaves = new Map<string, Promise<SavedLesson | undefined>>();
 let workerReady: Promise<ServiceWorker> | undefined;
 
 /** Register the service worker and wait until it can handle local downloads. */
@@ -115,8 +116,8 @@ export async function openSavedLesson(id: string): Promise<SavedLesson | undefin
   return saved && withDisplayNames(saved);
 }
 
-/** Store the full lesson in the service worker cache. */
-export async function saveLesson(id: string): Promise<SavedLesson | undefined> {
+/** Send the lesson to the service worker cache and read the stored copy. */
+async function storeLesson(id: string): Promise<SavedLesson | undefined> {
   const worker = await startOfflineLibrary();
   const shellUrls = import.meta.env.DEV
     ? performance.getEntriesByType('resource').map(({ name }) => name)
@@ -124,6 +125,25 @@ export async function saveLesson(id: string): Promise<SavedLesson | undefined> {
   await send<SavedLesson>(worker, { action: 'save', id, shellUrls });
 
   return openSavedLesson(id);
+}
+
+/** Find a save that has started in this page. */
+export function findRunningSave(id: string): Promise<SavedLesson | undefined> | undefined {
+  return runningSaves.get(id);
+}
+
+/** Store the full lesson on the device. A second request joins the running save. */
+export function saveLesson(id: string): Promise<SavedLesson | undefined> {
+  const running = findRunningSave(id);
+
+  if (running) return running;
+
+  const save = storeLesson(id).finally((): void => {
+    runningSaves.delete(id);
+  });
+  runningSaves.set(id, save);
+
+  return save;
 }
 
 /** Remove the saved recording and metadata for a lesson. */

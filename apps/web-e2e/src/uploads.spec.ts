@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
 
+// The service worker would send requests past the mocked API.
+test.use({ serviceWorkers: 'block' });
+
 const uploadPath = '/api/uploads/example';
 const draft = {
   uploadId: 'example',
