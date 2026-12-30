@@ -1,0 +1,83 @@
+name: audio-practice
+
+x-database-environment: &database-environment
+  DATABASE_URL: postgresql+psycopg://audio_practice@db:5432/audio_practice
+  # libpq reads the password from here, so it can contain any character.
+  PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
+
+x-after-migration: &after-migration
+  image: audio-practice-api
+  # The migrate service builds this image.
+  pull_policy: never
+  restart: unless-stopped
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+  volumes:
+    - media:/data/media
+
+services:
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+      args:
+        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    restart: unless-stopped
+    environment:
+      SITE_HOSTNAME: ${SITE_HOSTNAME:?Set SITE_HOSTNAME in deploy/.env}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - caddy-data:/data
+    depends_on:
+      - api
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: audio_practice
+      POSTGRES_DB: audio_practice
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # TCP stays closed while the first-run setup is still in progress.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'audio_practice', '-d', 'audio_practice']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    image: audio-practice-api
+    build:
+      context: ..
+      dockerfile: deploy/api.Dockerfile
+    command: ['alembic', '-c', 'alembic.ini', 'upgrade', 'head']
+    restart: 'no'
+    environment: *database-environment
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *after-migration
+    environment:
+      <<: *database-environment
+      PUBLIC_WEB_ORIGIN: ${PUBLIC_WEB_ORIGIN:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+
+  worker:
+    <<: *after-migration
+    command: ['python', '-m', 'audio_practice.worker']
+    environment:
+      <<: *database-environment
+      DISCOGS_TOKEN: ${DISCOGS_TOKEN:-}
+
+volumes:
+  postgres-data:
+  media:
+  caddy-data:

@@ -20,6 +20,61 @@ npm exec nx -- build @audio-practice/web
 - [Repository conventions](./docs/CONVENTIONS.md)
 - [Agent instructions](./AGENTS.md)
 
+## Checks and deployment
+
+### Local checks
+
+Run the checks through Nx. See the [check table](./docs/CONVENTIONS.md#local-checks).
+CI runs the same checks on each push and pull request.
+
+### Deploy
+
+You need a server with Docker Compose. Point a DNS name at it. Open ports 80
+and 443. Clone the repository on the server and run these commands from its root.
+
+```sh
+cp -n deploy/.env.example deploy/.env
+```
+
+Set `SITE_HOSTNAME` and `POSTGRES_PASSWORD` in `deploy/.env`. Leave the sign-in
+values empty until Release 2. Then build and start the services.
+
+```sh
+docker compose -f deploy/compose.yaml up -d --build
+```
+
+The build downloads the speech model and verifies its checksums. Migrations run
+before the API and worker start. Caddy gets the HTTPS certificate.
+
+### Update
+
+Make a backup first. Then get the new code and rebuild.
+
+```sh
+git pull --ff-only
+docker compose -f deploy/compose.yaml up -d --build
+```
+
+### Seed the demo lessons
+
+Run this command once after the first deployment. It skips existing songs.
+
+```sh
+docker compose -f deploy/compose.yaml run --rm api python -m audio_practice.seed
+```
+
+### Back up
+
+These commands write the database and the media to the current directory. Copy
+both files off the server.
+
+```sh
+docker compose -f deploy/compose.yaml exec -T db pg_dump -U audio_practice -Fc audio_practice > database.dump
+docker compose -f deploy/compose.yaml exec -T api tar -C /data -czf - media > media.tar.gz
+```
+
+Do not add `-v` to `docker compose down`. It deletes the data volumes.
+
 ## Catalog API
 
 Use Python 3.9 or later and install the PostgreSQL command-line tools. Run
@@ -91,7 +146,7 @@ the certificate authority on each device that opens the dev site.
 
 ```sh
 createdb -h /tmp -p 55433 audio_practice_test
-TEST_DATABASE_URL='postgresql+psycopg:///audio_practice_test?host=/tmp&port=55433' .venv/bin/python -m pytest apps/api
+TEST_DATABASE_URL='postgresql+psycopg:///audio_practice_test?host=/tmp&port=55433' npm exec nx -- test @audio-practice/api
 ```
 
 Regenerate the browser API types after changing the FastAPI contract.

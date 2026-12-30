@@ -1,0 +1,18 @@
+.git
+.github
+.idea
+.vscode
+.nx
+.venv
+tmp
+docs
+**/node_modules
+**/dist
+**/out-tsc
+**/test-output
+**/__pycache__
+**/.pytest_cache
+**/.env
+**/.env.*
+# The web image downloads these files and verifies their checksums.
+apps/web/public/spike-model

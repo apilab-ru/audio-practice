@@ -1,0 +1,37 @@
+{$SITE_HOSTNAME} {
+	encode zstd gzip
+	header X-Content-Type-Options nosniff
+
+	handle_path /api/* {
+		reverse_proxy api:8000
+	}
+
+	# The app uses hash routing, so a missing file returns 404.
+	handle {
+		root * /srv
+
+		# Only hashed build files that exist can be cached for good.
+		@hashed {
+			path /assets/*
+			file
+		}
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+
+		# Everything else, including index.html and offline-sw.js, is revalidated.
+		@unhashed {
+			not {
+				path /assets/*
+				file
+			}
+		}
+		header @unhashed Cache-Control no-cache
+
+		@wasm path *.wasm
+		header @wasm Content-Type application/wasm
+
+		@manifest path /manifest.webmanifest
+		header @manifest Content-Type application/manifest+json
+
+		file_server
+	}
+}
