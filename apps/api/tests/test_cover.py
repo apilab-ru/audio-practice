@@ -31,6 +31,21 @@ def test_archive_cover_uses_only_a_matching_album(monkeypatch):
     assert cover.archive_cover("the futureheads", "Another album") is None
 
 
+def test_cover_search_tries_each_title_and_stops_when_the_archive_fails(monkeypatch):
+    searched = []
+
+    def search(artist, album):
+        searched.append(album)
+        if album == "Unavailable":
+            raise requests.ConnectionError()
+        return b"image" if album == "Single" else None
+
+    monkeypatch.setattr(cover, "archive_cover", search)
+    assert cover.first_archive_cover("Artist", ["Wrong", None, "Single"]) == b"image"
+    assert cover.first_archive_cover("Artist", ["Unavailable", "Single"]) is None
+    assert searched == ["Wrong", None, "Single", "Unavailable"]
+
+
 def test_embedded_cover_reads_attached_art(tmp_path):
     plain = tmp_path / "plain.mp3"
     art = tmp_path / "art.mp3"

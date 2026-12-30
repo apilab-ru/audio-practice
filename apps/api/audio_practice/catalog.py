@@ -49,7 +49,8 @@ def current_enrichment(song: Song) -> Optional[ReleaseMetadata]:
 
 def cover_albums(song: Song) -> list[Optional[str]]:
     enrichment = current_enrichment(song)
-    return [song.album, enrichment.album if enrichment else None]
+    # A single usually has the title of its song.
+    return [song.album, enrichment.album if enrichment else None, song.title]
 
 
 def summarize(song: Song, labels: dict[str, GenreLabel]) -> SongSummary:

@@ -67,7 +67,7 @@ test('recovers from an invalid SRT and withdraws the published recording', async
     mimeType: 'audio/mpeg',
     buffer: Buffer.from('test audio'),
   });
-  await page.getByRole('checkbox', { name: /I have permission/ }).check();
+  await expect(page.getByRole('checkbox', { name: /I have permission/ })).toBeChecked();
   await page.getByRole('button', { name: 'Upload recording' }).click();
   await expect(page.locator('.upload-cover img')).toHaveAttribute('src', /\/example\/cover\?/);
   await page.getByRole('textbox', { name: 'Artist' }).fill('Audio Practice');

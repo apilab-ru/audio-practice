@@ -117,7 +117,7 @@ function uploadSrt(event: SubmitEvent): void {
           <input name="file" type="file" accept=".mp3,.wav,.aac,.m4a,.flac,.ogg" required />
         </label>
         <label class="upload-permission">
-          <input name="sharing_confirmed" type="checkbox" required />
+          <input name="sharing_confirmed" type="checkbox" checked required />
           <span>
             I have permission to share this recording and its subtitles publicly and for offline
             download.

@@ -60,59 +60,60 @@ def archive_cover(artist: str, album: Optional[str]) -> Optional[bytes]:
         return None
 
     headers = {"User-Agent": USER_AGENT}
-    try:
-        for attempt in range(SEARCH_ATTEMPTS):
-            response = requests.get(
-                SEARCH_URL,
-                params={
-                    "query": f"releasegroup:{quoted(album)} AND artist:{quoted(artist)}",
-                    "fmt": "json",
-                    "limit": 5,
-                },
-                headers=headers,
-                timeout=(5, 10),
-            )
-            if response.status_code != 503 or attempt == SEARCH_ATTEMPTS - 1:
-                break
+    for attempt in range(SEARCH_ATTEMPTS):
+        response = requests.get(
+            SEARCH_URL,
+            params={
+                "query": f"releasegroup:{quoted(album)} AND artist:{quoted(artist)}",
+                "fmt": "json",
+                "limit": 5,
+            },
+            headers=headers,
+            timeout=(5, 10),
+        )
+        if response.status_code != 503 or attempt == SEARCH_ATTEMPTS - 1:
+            break
 
-            sleep(1.1)
+        sleep(1.1)
 
-        response.raise_for_status()
-        for group in response.json().get("release-groups", []):
-            names = [credit.get("name") for credit in group.get("artist-credit", [])]
-            if normalized(group.get("title")) != normalized(album):
+    response.raise_for_status()
+    for group in response.json().get("release-groups", []):
+        names = [credit.get("name") for credit in group.get("artist-credit", [])]
+        if normalized(group.get("title")) != normalized(album):
+            continue
+        if normalized(artist) not in map(normalized, names):
+            continue
+
+        with requests.get(
+            f"{ART_URL}/{group['id']}/front-250",
+            headers=headers,
+            timeout=(5, 10),
+            stream=True,
+        ) as image:
+            if image.status_code != 200:
                 continue
-            if normalized(artist) not in map(normalized, names):
+            if not image.headers.get("Content-Type", "").startswith("image/jpeg"):
                 continue
 
-            with requests.get(
-                f"{ART_URL}/{group['id']}/front-250",
-                headers=headers,
-                timeout=(5, 10),
-                stream=True,
-            ) as image:
-                if image.status_code != 200:
-                    continue
-                if not image.headers.get("Content-Type", "").startswith("image/jpeg"):
-                    continue
+            data = bytearray()
+            for chunk in image.iter_content(16 * 1024):
+                data.extend(chunk)
+                if len(data) > MAX_COVER_BYTES:
+                    return None
 
-                data = bytearray()
-                for chunk in image.iter_content(16 * 1024):
-                    data.extend(chunk)
-                    if len(data) > MAX_COVER_BYTES:
-                        return None
-
-                return bytes(data)
-    except (requests.RequestException, ValueError, KeyError, AttributeError) as error:
-        LOGGER.warning("Could not look up cover art: %s", error)
+            return bytes(data)
 
     return None
 
 
 def first_archive_cover(artist: str, albums: list[Optional[str]]) -> Optional[bytes]:
-    for album in dict.fromkeys(albums):
-        if image := archive_cover(artist, album):
-            return image
+    try:
+        for album in dict.fromkeys(albums):
+            if image := archive_cover(artist, album):
+                return image
+    except (requests.RequestException, ValueError, KeyError, AttributeError) as error:
+        # The next request for this cover tries again.
+        LOGGER.warning("Could not look up cover art: %s", error)
 
     return None
 
