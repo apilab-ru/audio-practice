@@ -45,6 +45,23 @@ const {
 
 const canStart = computed(() => recognizerState.value === 'ready');
 const isWaiting = computed(() => ['ready', 'result', 'retry'].includes(phase.value));
+const primaryLabel = computed(() => {
+  if (!isWaiting.value) return 'OK';
+
+  return phase.value === 'ready' ? 'Listen and repeat' : 'Try again';
+});
+const primaryEnabled = computed(() =>
+  isWaiting.value ? canStart.value : phase.value === 'recording',
+);
+
+/** Start the phrase, record another attempt, or end the recording. */
+function pressPrimary(): void {
+  if (isWaiting.value) {
+    void practice(phase.value === 'ready');
+  } else {
+    finish();
+  }
+}
 
 // The pressed button can disappear. Move focus to the next action so that keyboard use continues.
 watch(phase, async (): Promise<void> => {
@@ -88,61 +105,6 @@ watch(phase, async (): Promise<void> => {
         <p class="shadow-practice-status" role="status">{{ STATUS[phase] }}</p>
         <p v-if="problem" role="alert">{{ problem }}</p>
 
-        <div ref="actions" class="shadow-practice-actions">
-          <button
-            v-if="phase === 'recording'"
-            class="practice-button shadow-practice-primary"
-            type="button"
-            @click="finish"
-          >
-            OK
-          </button>
-          <template v-if="isWaiting">
-            <button
-              v-if="phase === 'ready'"
-              class="practice-button shadow-practice-primary"
-              type="button"
-              :disabled="!canStart"
-              @click="practice(true)"
-            >
-              Listen and repeat
-            </button>
-            <button
-              v-else
-              class="practice-button shadow-practice-primary"
-              type="button"
-              :disabled="!canStart"
-              @click="practice(false)"
-            >
-              Try again
-            </button>
-          </template>
-          <button
-            class="practice-button"
-            type="button"
-            :disabled="!canStart"
-            @click="practice(true)"
-          >
-            Replay phrase
-          </button>
-          <button
-            v-if="!isLastCue"
-            class="practice-button"
-            type="button"
-            @click="openCue(cueIndex + 1)"
-          >
-            {{ phase === 'result' ? 'Next phrase' : 'Skip' }}
-          </button>
-          <button
-            v-else-if="cues.length > 1 && isWaiting"
-            class="practice-button"
-            type="button"
-            @click="openCue(0)"
-          >
-            Start from the first phrase
-          </button>
-        </div>
-
         <p v-if="recognizerState === 'loading'">Getting speech recognition ready…</p>
         <template v-else-if="recognizerState === 'failed'">
           <p role="alert">Speech recognition could not be loaded. Check your connection.</p>
@@ -167,6 +129,41 @@ watch(phase, async (): Promise<void> => {
       <p v-if="!progressSaved" class="practice-panel" role="alert">
         Progress is not being saved in this browser.
       </p>
+
+      <div
+        ref="actions"
+        class="shadow-practice-actions"
+        role="group"
+        aria-label="Practice controls"
+      >
+        <button
+          class="practice-button shadow-practice-primary"
+          type="button"
+          :disabled="!primaryEnabled"
+          @click="pressPrimary"
+        >
+          {{ primaryLabel }}
+        </button>
+        <button class="practice-button" type="button" :disabled="!canStart" @click="practice(true)">
+          Replay phrase
+        </button>
+        <button
+          v-if="!isLastCue"
+          class="practice-button"
+          type="button"
+          @click="openCue(cueIndex + 1)"
+        >
+          {{ phase === 'result' ? 'Next phrase' : 'Skip' }}
+        </button>
+        <button
+          v-else-if="cues.length > 1"
+          class="practice-button"
+          type="button"
+          @click="openCue(0)"
+        >
+          Start over
+        </button>
+      </div>
     </template>
   </main>
 </template>

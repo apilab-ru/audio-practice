@@ -16,6 +16,7 @@ Let the learner listen to a phrase, repeat it, and see which words the app recog
 - Compare the transcript with the expected phrase. Distinguish missing, unexpected, and different words. Ignore spaces that the recognizer places differently, such as `into` for `in to`. Show several heard words as one difference when together they resemble one expected word. Mark the letters that differ in similar words. Describe the result as word matching.
 - Start the next phrase at once when the learner selects **Next phrase** or **Skip**. Start the first phrase at once when the learner returns to it. After a reload, wait for a tap because browsers block automatic playback.
 - Close the microphone before playback starts. Then wait one second so that Bluetooth headphones can return from headset mode to stereo. Skip the wait when the microphone has been closed for longer.
+- Keep the practice buttons at the bottom of the screen within reach of the thumb. Keep them visible while the page scrolls and in the same place during each stage. Do not cover the end of the page.
 - Always show **Replay phrase**. During playback, start the phrase again. During recording, discard the recording, play the phrase, and record again.
 - Offer retry, replay, and skip. Treat silence or unusable audio as a retry state.
 - Save attempts and the current cue on the device. Support the entire flow with a downloaded lesson and the app open.
@@ -32,6 +33,7 @@ Practice always plays the saved copy of a lesson. This gives online and offline 
 ### Verification
 
 - Use a predictable transcript to test a match, each mismatch type, silence, retry, replay, and skip.
+- On a phone-sized screen, verify that the buttons stay at the bottom during each stage and leave the end of a long result readable.
 - Repeat part of a phrase and verify that only the recognized words are highlighted before the recording ends.
 - Confirm that microphone capture begins after playback stops and that a reload restores the saved cue and attempts.
 - Repeat a phrase more slowly than the original cue and pause briefly between words. Verify that recording captures the full response before scoring.

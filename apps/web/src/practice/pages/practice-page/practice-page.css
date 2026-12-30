@@ -1,7 +1,8 @@
 .shadow-practice {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 1rem;
-  align-content: start;
+  padding-bottom: 0;
 }
 
 .shadow-practice-header {
@@ -41,21 +42,36 @@
 }
 
 .shadow-practice-actions {
-  display: flex;
-  flex-wrap: wrap;
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.6rem;
+  margin-top: auto;
+  border-top: 1px solid var(--practice-border);
+  padding-block: 0.75rem max(0.75rem, env(safe-area-inset-bottom));
+  background: var(--practice-bg);
 
-  & .practice-button:disabled {
-    opacity: 0.55;
+  & .practice-button {
+    min-height: 3rem;
+
+    &:disabled {
+      opacity: 0.55;
+    }
+
+    &:last-child:nth-child(even) {
+      grid-column: 1 / -1;
+    }
   }
 }
 
-.shadow-practice-primary {
+.shadow-practice-actions .shadow-practice-primary {
+  grid-column: 1 / -1;
   border-color: var(--practice-accent);
   background: var(--practice-accent);
   color: var(--practice-surface);
 
   &:hover {
-    color: var(--practice-accent);
+    background: color-mix(in srgb, var(--practice-accent), black 15%);
   }
 }
