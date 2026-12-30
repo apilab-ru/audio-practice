@@ -113,6 +113,65 @@ test('recovers from an invalid SRT and withdraws the published recording', async
   await expect(page.getByRole('button', { name: 'Morning Train' })).toHaveCount(0);
 });
 
+test('edits song details again and shows the release information', async ({ page }) => {
+  const details = { title: 'Morning Train', artist: 'Audio Practice', album: 'Green Album 2024' };
+  let current: object = {
+    ...draft,
+    status: 'needs_subtitles',
+    metadata: { ...details, versionLabel: null },
+    enrichment: null,
+  };
+  await page.addInitScript((): void => {
+    localStorage.setItem('audio-practice:upload:example-user', 'example');
+  });
+  await page.route(
+    '**/api/auth/me',
+    (route): Promise<void> => route.fulfill({ json: { userId: 'example-user' } }),
+  );
+  await page.route('**/api/uploads', (route): Promise<void> => route.fulfill({ json: [current] }));
+  await page.route(`**${uploadPath}/cover?*`, (route): Promise<void> => {
+    return route.fulfill({ status: 404 });
+  });
+  await page.route(`**${uploadPath}`, (route): Promise<void> => route.fulfill({ json: current }));
+  await page.route(`**${uploadPath}/metadata`, async (route): Promise<void> => {
+    expect(route.request().postDataJSON()).toEqual({ ...details, album: '' });
+    const waiting = { ...current, metadata: { ...details, album: null, versionLabel: null } };
+    current = {
+      ...waiting,
+      enrichment: {
+        releaseId: 7,
+        sourceUrl: 'https://www.discogs.com/release/7',
+        fetchedAt: '2026-01-01T00:00:00Z',
+        expiresAt: '2026-01-01T05:00:00Z',
+        album: 'On the Move',
+        genres: ['Folk'],
+        styles: ['Contemporary'],
+        year: 2024,
+      },
+    };
+    await route.fulfill({ json: { ...waiting, status: 'queued' } });
+  });
+
+  await page.goto('/#/uploads');
+  await expect(page.getByRole('heading', { name: 'Morning Train · Audio Practice' })).toBeVisible();
+  await page.getByRole('button', { name: 'Edit song details' }).click();
+  await page.getByRole('button', { name: 'Keep current details' }).click();
+  await expect(page.getByLabel('SRT file')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit song details' }).click();
+  await page.getByRole('textbox', { name: 'Album' }).fill('');
+  await page.getByRole('button', { name: 'Save details' }).click();
+  await expect(page.getByRole('status')).toHaveText('Waiting in the processing queue…');
+  await expect(page.getByLabel('SRT file')).toBeVisible();
+
+  const release = page.getByRole('region', { name: 'Release information' });
+  await expect(release).toContainText('Folk, Contemporary');
+  await expect(release.getByRole('link', { name: 'Data provided by Discogs' })).toHaveAttribute(
+    'href',
+    'https://www.discogs.com/release/7',
+  );
+});
+
 test('requires sign-in before displaying the audio form', async ({ page }) => {
   await page.route('**/api/auth/me', (route): Promise<void> => route.fulfill({ status: 401 }));
   await page.goto('/#/uploads');

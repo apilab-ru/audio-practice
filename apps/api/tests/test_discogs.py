@@ -50,3 +50,31 @@ def test_enrichment_checks_tracklist_and_keeps_source_and_expiration(monkeypatch
     assert metadata.source_url == "https://www.discogs.com/release/2"
     assert start <= metadata.fetched_at <= utc_now()
     assert metadata.expires_at - metadata.fetched_at == timedelta(hours=5)
+
+
+def test_enrichment_searches_again_without_an_unknown_album(monkeypatch):
+    searches = []
+
+    def get(url, *, headers, timeout, params=None):
+        if url.endswith("/database/search"):
+            searches.append(params.get("release_title"))
+            results = [] if "release_title" in params else [{"id": 3}]
+            return FixtureResponse({"results": results})
+
+        return FixtureResponse(
+            {
+                "title": "Morning Train",
+                "artists": [{"name": "Audio Practice"}],
+                "tracklist": [{"title": "Morning Train"}],
+                "genres": ["Folk"],
+                "year": 2024,
+            }
+        )
+
+    monkeypatch.setattr(discogs.requests, "get", get)
+    metadata = discogs.discogs_release(
+        "fixture", "Morning Train", "Audio Practice", "Green Album 2024"
+    )
+    assert metadata.release_id == 3
+    assert metadata.genres == ["Folk"]
+    assert searches == ["Green Album 2024", None]

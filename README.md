@@ -177,7 +177,8 @@ session cookie. During development Google also supports registered localhost
 origins.
 
 Set `DISCOGS_TOKEN` on the worker to look up release metadata. The worker
-checks the release tracklist and expires the enrichment after five hours.
+checks the release tracklist and expires the enrichment after five hours. If no
+release matches the album, the worker searches again without it.
 Subtitle matching uses permitted prepared catalog entries. The uploader can
 provide SRT when there is no clear match.
 

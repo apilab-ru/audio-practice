@@ -14,7 +14,8 @@ Process a recording and its subtitles before the lesson becomes publicly availab
 - Accept MP3, WAV, AAC, M4A, FLAC, and Ogg audio up to 50 MiB. Accept SRT files up to 256 KiB.
 - Save the uploaded file to the persistent volume and record its processing status. Read title, artist, album, genre, and duration from the file when available.
 - Require the uploader to confirm permission to share the audio and subtitles publicly and for offline download.
-- Enrich online release metadata with authenticated Discogs Database Search. Search by track and artist. Use album when available. Inspect the release tracklist before attaching album, genre, style, or year.
+- Enrich online release metadata with authenticated Discogs Database Search. Search by track and artist. Use album when available. Inspect the release tracklist before attaching album, genre, style, or year. If no release matches the album, search again without it, because file tags often hold an informal album name.
+- Search Discogs again after each metadata correction. Drop the release information found for the earlier details. Keep the new release information while the upload waits for subtitles.
 - Keep the Discogs release ID and source link when enrichment is available. Follow its freshness and storage terms. Use uploader-supplied metadata in offline lessons.
 - Search prepared catalog entries first when matching subtitles. Match title and artist, then album or version and duration. Use LRCLIB matches as described below. Attach a clear match automatically.
 - Read the audio tags, look up release metadata, and look for timed subtitles during the same worker attempt. Keep the same upload ID when the owner corrects the metadata or submits SRT.
@@ -51,7 +52,8 @@ Let an uploader follow processing and fix recoverable problems with the same rec
 - When asking for song details, show cover art to the owner. Use the art embedded in the file, then Cover Art Archive by artist and album. Show a placeholder when neither has a cover. Show published songs with cover art from the same sources. Save a found image with the media, hide it after withdrawal, and remove it on deletion.
 - List the owner's recordings with the same row as the catalog: cover, title, artist, and duration when known. Highlight the selected recording.
 - Restore the current upload after a reload on the same device. Let uploaders return to an earlier upload from their upload list.
-- Prompt for metadata correction when requested by the API. Offer SRT if matching still fails. Show SRT errors and allow another submission.
+- Show the artist next to the title of the current recording.
+- Prompt for metadata correction when requested by the API. Offer SRT if matching still fails. Let the uploader edit the song details again at that step, and repeat the Discogs and subtitle searches after saving. Show SRT errors and allow another submission.
 - When TinyASR is configured, offer draft generation. When the draft is ready, show its SRT in an editable text area with a submit button, and keep the download available. Keep the edited text after a validation error. Show draft errors and keep manual SRT upload available.
 - Show linked Discogs attribution where enriched metadata is displayed.
 - Give the uploader a cancel action while the upload is pending. Show the catalog entry and a withdrawal action after publication. For a withdrawn upload, offer permanent deletion with a confirmation and remove it from the upload list.
@@ -71,6 +73,7 @@ The v1 upload flow has no timing preview and no separate local lyrics import.
 ### Verification
 
 - Upload a recording, correct its metadata, submit an invalid SRT, and recover with a valid SRT without uploading the audio again.
+- Correct a wrong album while the upload waits for subtitles. Verify that the searches run again and that the release information appears.
 - Verify that a published entry can be opened from search and that withdrawing it removes public access.
 - Verify that the owner can generate a draft without publishing, edit it in the text area, and submit it. Verify that a validation error keeps the edits.
 

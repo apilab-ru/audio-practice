@@ -13,6 +13,7 @@ import { OfflineRecording } from '../../../offline/components/offline-recording'
 import type { SavedLesson } from '../../../offline/models/offline-lesson';
 import { LessonSubtitles } from '../../../practice/components/lesson-subtitles';
 import { useLessonPosition } from '../../../practice/composables/use-lesson-position';
+import { ReleaseInformation } from '../../components/release-information';
 import { SongCover } from '../../components/song-cover';
 import { previewCatalog } from '../../data/preview-catalog';
 import { fromSavedLesson } from '../../../offline/models/offline-lesson';
@@ -174,15 +175,11 @@ async function updateOfflineRecording(
         </li>
       </ul>
 
-      <section v-if="detail?.enrichment" class="practice-panel song-detail-release">
-        <h2>Release information</h2>
-        <p v-if="detail.enrichment.album">{{ detail.enrichment.album }}</p>
-        <p v-if="detail.enrichment.year">{{ detail.enrichment.year }}</p>
-        <p v-if="detail.enrichment.genres.length || detail.enrichment.styles.length">
-          {{ [...detail.enrichment.genres, ...detail.enrichment.styles].join(', ') }}
-        </p>
-        <a :href="detail.enrichment.sourceUrl">Data provided by Discogs</a>
-      </section>
+      <ReleaseInformation
+        v-if="detail?.enrichment"
+        class="practice-panel song-detail-release"
+        :release="detail.enrichment"
+      />
 
       <div v-if="saved?.ready" class="song-detail-modes">
         <RouterLink

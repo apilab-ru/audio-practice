@@ -39,15 +39,15 @@ def genre_labels(session: Session, songs: list[Song]) -> dict[str, GenreLabel]:
     }
 
 
-def summarize(song: Song, labels: dict[str, GenreLabel]) -> SongSummary:
-    enrichment = (
-        ReleaseMetadata.model_validate(song.release_metadata)
-        if song.release_metadata
-        else None
-    )
-    if enrichment and enrichment.expires_at <= utc_now():
-        enrichment = None
+def current_enrichment(song: Song) -> Optional[ReleaseMetadata]:
+    if not song.release_metadata:
+        return None
 
+    enrichment = ReleaseMetadata.model_validate(song.release_metadata)
+    return enrichment if enrichment.expires_at > utc_now() else None
+
+
+def summarize(song: Song, labels: dict[str, GenreLabel]) -> SongSummary:
     return SongSummary(
         song_id=song.id,
         title=song.title,
@@ -56,7 +56,7 @@ def summarize(song: Song, labels: dict[str, GenreLabel]) -> SongSummary:
         genres=[labels[key] for key in song.genres_keys if key in labels],
         duration_ms=song.duration_ms,
         cover_url=song.cover_url or f"/songs/{quote(song.id, safe='')}/cover/",
-        enrichment=enrichment,
+        enrichment=current_enrichment(song),
     )
 
 

@@ -20,6 +20,19 @@ def discogs_release(
     if not token or not title or not artist:
         return None
 
+    try:
+        release = find_release(token, title, artist, album)
+        if release is None and album:
+            # File tags often hold an informal album name that no release has.
+            release = find_release(token, title, artist, None)
+        return release
+    except (requests.RequestException, ValueError, TypeError, AttributeError):
+        return None
+
+
+def find_release(
+    token: str, title: str, artist: str, album: Optional[str]
+) -> Optional[ReleaseMetadata]:
     headers = {
         "Authorization": f"Discogs token={token}",
         "User-Agent": "AudioPractice/0.1",
@@ -28,49 +41,46 @@ def discogs_release(
     if album:
         params["release_title"] = album
 
-    try:
+    response = requests.get(
+        f"{API_ORIGIN}/database/search", headers=headers, params=params, timeout=3
+    )
+    response.raise_for_status()
+    results = response.json().get("results", [])
+    for result in results:
+        release_id = result.get("id")
+        if not isinstance(release_id, int):
+            continue
+
         response = requests.get(
-            f"{API_ORIGIN}/database/search", headers=headers, params=params, timeout=3
+            f"{API_ORIGIN}/releases/{release_id}", headers=headers, timeout=3
         )
         response.raise_for_status()
-        results = response.json().get("results", [])
-        for result in results:
-            release_id = result.get("id")
-            if not isinstance(release_id, int):
+        release = response.json()
+        release_title = release.get("title")
+        if album and normalized(release_title) != normalized(album):
+            continue
+
+        performers = release.get("artists", [])
+        for track in release.get("tracklist", []):
+            artists = track.get("artists") or performers
+            if normalized(track.get("title")) != normalized(title):
+                continue
+            if not any(
+                normalized(entry.get("name")) == normalized(artist)
+                for entry in artists
+            ):
                 continue
 
-            response = requests.get(
-                f"{API_ORIGIN}/releases/{release_id}", headers=headers, timeout=3
+            now = utc_now()
+            return ReleaseMetadata(
+                release_id=release_id,
+                source_url=f"https://www.discogs.com/release/{release_id}",
+                fetched_at=now,
+                expires_at=now + CACHE_LIFETIME,
+                album=release_title,
+                genres=release.get("genres") or [],
+                styles=release.get("styles") or [],
+                year=release.get("year") or None,
             )
-            response.raise_for_status()
-            release = response.json()
-            release_title = release.get("title")
-            if album and normalized(release_title) != normalized(album):
-                continue
-
-            performers = release.get("artists", [])
-            for track in release.get("tracklist", []):
-                artists = track.get("artists") or performers
-                if normalized(track.get("title")) != normalized(title):
-                    continue
-                if not any(
-                    normalized(entry.get("name")) == normalized(artist)
-                    for entry in artists
-                ):
-                    continue
-
-                now = utc_now()
-                return ReleaseMetadata(
-                    release_id=release_id,
-                    source_url=f"https://www.discogs.com/release/{release_id}",
-                    fetched_at=now,
-                    expires_at=now + CACHE_LIFETIME,
-                    album=release_title,
-                    genres=release.get("genres") or [],
-                    styles=release.get("styles") or [],
-                    year=release.get("year") or None,
-                )
-    except (requests.RequestException, ValueError, TypeError, AttributeError):
-        return None
 
     return None

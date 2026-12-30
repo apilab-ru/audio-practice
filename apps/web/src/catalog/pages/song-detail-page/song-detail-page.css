@@ -68,15 +68,7 @@
 }
 
 .song-detail-release {
-  display: grid;
-  gap: 0.3rem;
-  margin-top: 1rem;
-
-  & a {
-    justify-self: start;
-    color: var(--practice-accent);
-    text-decoration: underline;
-  }
+  margin-bottom: 1rem;
 }
 
 .song-detail-modes {

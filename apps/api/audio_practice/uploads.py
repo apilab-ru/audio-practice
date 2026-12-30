@@ -19,8 +19,14 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, sessionmaker
 
 from .auth import require_same_origin, utc_now
-from .catalog import media_path
-from .contracts import CatalogError, CatalogModel, DisplayName, SubtitleCue
+from .catalog import current_enrichment, media_path
+from .contracts import (
+    CatalogError,
+    CatalogModel,
+    DisplayName,
+    ReleaseMetadata,
+    SubtitleCue,
+)
 from .cover import archive_cover, cover_file, embedded_cover
 from .models import Job, Song, Subtitles, UserUpload
 from .subtitles import SRT_MAX_BYTES, SubtitleError, parse_srt
@@ -76,6 +82,7 @@ class UploadDetail(UploadReceipt):
     error: Optional[str]
     song_id: Optional[str]
     duration_ms: Optional[int]
+    enrichment: Optional[ReleaseMetadata] = None
 
 
 class CueError(CatalogModel):
@@ -128,6 +135,7 @@ def upload_detail(job: Job, song: Song) -> UploadDetail:
         error=job.last_error,
         song_id=song.id if job.status == "published" else None,
         duration_ms=song.duration_ms,
+        enrichment=current_enrichment(song),
         metadata=DraftMetadata(
             title=song.title,
             artist=song.artist,
@@ -310,13 +318,14 @@ def uploads_router(
     ) -> UploadDetail:
         with sessions.begin() as session:
             job, song = owned_upload(session, uploadId, user_id, lock=True)
-            if job.status != "needs_metadata":
-                raise HTTPException(409, "This upload is not waiting for metadata")
+            if job.status not in ("needs_metadata", "needs_subtitles"):
+                raise HTTPException(409, "This upload is not waiting for song details")
 
             song.title = metadata.title
             song.artist = metadata.artist
             song.album = metadata.album or None
             song.version_label = metadata.version_label or None
+            song.release_metadata = None
             job.metadata_corrected = True
             queue_again(job)
             return upload_detail(job, song)

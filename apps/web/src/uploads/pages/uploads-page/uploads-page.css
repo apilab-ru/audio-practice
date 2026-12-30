@@ -21,6 +21,11 @@
   }
 }
 
+.upload-artist {
+  color: var(--practice-muted);
+  font-weight: 600;
+}
+
 .uploads-form {
   display: grid;
   gap: 0.85rem;

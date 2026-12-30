@@ -345,15 +345,12 @@ def process_claim(sessions: sessionmaker, media_root: Path, claim: Claim) -> Non
             return
 
         apply_recording(session, song, job, recording)
+        if enrichment:
+            song.release_metadata = enrichment.model_dump(mode="json", by_alias=True)
 
         if cues:
             validate_cues(cues, song.duration_ms)
             store_subtitles(session, song.id, cues)
-            song.release_metadata = (
-                enrichment.model_dump(mode="json", by_alias=True)
-                if enrichment
-                else None
-            )
             song.published_at = utc_now()
             job.status = "published"
         else:

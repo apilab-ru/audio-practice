@@ -424,6 +424,7 @@ export interface components {
             songId: string | null;
             /** Durationms */
             durationMs: number | null;
+            enrichment?: components["schemas"]["ReleaseMetadata"] | null;
         };
         /** UploadMetadata */
         UploadMetadata: {

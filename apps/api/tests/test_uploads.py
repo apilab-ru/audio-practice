@@ -318,6 +318,54 @@ def test_worker_enriches_and_loads_lrclib_subtitles_in_one_attempt(
         assert session.get(Job, upload_id).attempt_count == 1
 
 
+def test_correcting_details_searches_discogs_again(catalog, auth_config, monkeypatch):
+    from audio_practice import worker
+    from audio_practice.contracts import ReleaseMetadata
+
+    client, engine, media_root, _ = catalog
+    sign_in(client)
+    upload_id = upload(client).json()["uploadId"]
+    sessions = sessionmaker(engine)
+    albums = []
+
+    def enrich(token, title, artist, album):
+        albums.append(album)
+        if album != "First Album":
+            return None
+
+        now = auth.utc_now()
+        return ReleaseMetadata(
+            release_id=7,
+            source_url="https://www.discogs.com/release/7",
+            fetched_at=now,
+            expires_at=now + timedelta(hours=5),
+            album=album,
+            genres=["Rock"],
+            styles=[],
+            year=1991,
+        )
+
+    monkeypatch.setattr(worker, "discogs_release", enrich)
+    assert run_once(sessions, media_root)
+    assert correct(client, upload_id, "New song", album="Wrong").status_code == 200
+    assert correct(client, upload_id, "New song").status_code == 409
+    assert run_once(sessions, media_root)
+    waiting = upload_status(client, upload_id)
+    assert waiting["status"] == "needs_subtitles"
+    assert waiting["enrichment"] is None
+
+    response = correct(client, upload_id, "New song", album="First Album")
+    assert response.json()["status"] == "queued"
+    assert run_once(sessions, media_root)
+    found = upload_status(client, upload_id)
+    assert found["status"] == "needs_subtitles"
+    assert found["enrichment"]["releaseId"] == 7
+    assert albums == [None, "Wrong", "First Album"]
+
+    response = correct(client, upload_id, "Another song", album="Other")
+    assert response.json()["enrichment"] is None
+
+
 def test_subtitle_draft_stays_private_until_the_owner_submits_srt(
     catalog, auth_config, monkeypatch
 ):

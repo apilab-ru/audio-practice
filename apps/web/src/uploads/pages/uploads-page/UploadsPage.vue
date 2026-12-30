@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
+import { ReleaseInformation } from '../../../catalog/components/release-information';
 import { SongCover } from '../../../catalog/components/song-cover';
 import { SongRow } from '../../../catalog/components/song-row';
 import { AppNavigation } from '../../../shared/components/app-navigation';
@@ -29,6 +31,21 @@ const {
   refresh,
   reset,
 } = useUploadWorkflow();
+
+const editing = ref(false);
+const needsDetails = computed(
+  () =>
+    upload.value?.status === 'needs_metadata' ||
+    (editing.value && upload.value?.status === 'needs_subtitles'),
+);
+
+// Saved details start another search, and another recording has its own details.
+watch(
+  () => [upload.value?.uploadId, upload.value?.status],
+  (): void => {
+    editing.value = false;
+  },
+);
 
 /** Present an upload like a catalog song. */
 function uploadRow(item: UploadDetail): {
@@ -111,7 +128,12 @@ function uploadSrt(event: SubmitEvent): void {
     </section>
 
     <section v-else class="practice-panel uploads-panel">
-      <h2>{{ upload.metadata.title || 'Current recording' }}</h2>
+      <h2>
+        {{ upload.metadata.title || 'Current recording' }}
+        <span v-if="upload.metadata.artist" class="upload-artist">
+          · {{ upload.metadata.artist }}
+        </span>
+      </h2>
       <template v-if="upload.status === 'queued' || upload.status === 'processing'">
         <p v-if="upload.subtitleDraftStatus === 'requested'" role="status">
           {{ upload.status === 'queued' ? 'Subtitle draft queued…' : 'Generating subtitle draft…' }}
@@ -133,11 +155,7 @@ function uploadSrt(event: SubmitEvent): void {
           Check status
         </button>
       </template>
-      <form
-        v-else-if="upload.status === 'needs_metadata'"
-        class="uploads-form"
-        @submit.prevent="correctMetadata"
-      >
+      <form v-else-if="needsDetails" class="uploads-form" @submit.prevent="correctMetadata">
         <p>Check the song details so we can look for matching timed subtitles.</p>
         <SongCover
           class="upload-cover"
@@ -155,13 +173,23 @@ function uploadSrt(event: SubmitEvent): void {
           Album
           <input name="album" :value="upload.metadata.album ?? ''" maxlength="300" />
         </label>
+        <p v-if="editing">
+          Leave the album empty if you are not sure of its name. We will search for release
+          information and subtitles again.
+        </p>
         <button class="practice-button" type="submit" :disabled="busy">Save details</button>
+        <button v-if="editing" class="practice-button" type="button" @click="editing = false">
+          Keep current details
+        </button>
       </form>
       <template v-else-if="upload.status === 'needs_subtitles'">
         <p>
           We couldn’t find timed subtitles for this recording. Upload an .srt file timed to your
           audio. Use one phrase per cue and include when it starts and ends.
         </p>
+        <button class="practice-button" type="button" :disabled="busy" @click="editing = true">
+          Edit song details
+        </button>
         <p v-if="upload.error" class="upload-error" role="alert">{{ upload.error }}</p>
         <button
           v-if="upload.subtitleDraftStatus === 'available'"
@@ -201,6 +229,7 @@ function uploadSrt(event: SubmitEvent): void {
         {{ upload.error ?? 'The recording could not be processed.' }}
       </p>
       <p v-else role="status">This recording is no longer public.</p>
+      <ReleaseInformation v-if="upload.enrichment && !needsDetails" :release="upload.enrichment" />
       <button
         v-if="canWithdraw"
         class="practice-button upload-withdraw"
