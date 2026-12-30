@@ -27,7 +27,19 @@ npm exec nx -- build @audio-practice/web
 Run the checks through Nx. See the [check table](./docs/CONVENTIONS.md#local-checks).
 CI runs the same checks on each push and pull request.
 
-### Deploy
+### Production
+
+The frontend lives at [record.apilab.ru](https://record.apilab.ru/). The API
+uses `/api/` on the same origin. After CI passes for a push to `developing`,
+GitHub Actions sends the release to the VPS. The release receiver builds both
+images, applies Alembic migrations and checks the frontend and API.
+
+Production provisioning, PostgreSQL backups and imports, and partial settings
+sync are in the sibling `server-config` repository. The VPS keeps runtime
+settings in `/etc/audio-practice/api.env` and recordings in the Compose media
+volume.
+
+### Deploy to a standalone server
 
 You need a server with Docker Compose. Point a DNS name at it. Open ports 80
 and 443. Clone the repository on the server and run these commands from its root.

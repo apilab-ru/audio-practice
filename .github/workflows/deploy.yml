@@ -1,0 +1,48 @@
+name: Deploy Audio Practice
+
+on:
+  workflow_call:
+    secrets:
+      AUDIO_PRACTICE_DEPLOY_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audio-practice-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Send release to the VPS
+        env:
+          DEPLOY_KEY: ${{ secrets.AUDIO_PRACTICE_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ vars.AUDIO_PRACTICE_DEPLOY_KNOWN_HOSTS }}
+          RELEASE: ${{ github.sha }}
+        run: |
+          if [ "$RELEASE" != "$(git rev-parse origin/developing)" ]; then
+            echo 'A newer commit is already on developing.'
+            exit 0
+          fi
+          test -n "$DEPLOY_KEY"
+          test -n "$KNOWN_HOSTS"
+          umask 077
+          printf '%s\n' "$DEPLOY_KEY" > "$RUNNER_TEMP/audio-practice-key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$RUNNER_TEMP/audio-practice-known-hosts"
+          archive="$RUNNER_TEMP/audio-practice.tar.gz"
+          git archive --format=tar.gz -o "$archive" "$RELEASE"
+          checksum=$(sha256sum "$archive" | cut -d ' ' -f 1)
+          {
+            printf '%s %s\n' "$RELEASE" "$checksum"
+            cat "$archive"
+          } | ssh -T -i "$RUNNER_TEMP/audio-practice-key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$RUNNER_TEMP/audio-practice-known-hosts" \
+            audio-practice-deploy@107.173.165.46

@@ -1,9 +1,10 @@
 {$SITE_HOSTNAME} {
+	bind {$SITE_BIND:0.0.0.0}
 	encode zstd gzip
 	header X-Content-Type-Options nosniff
 
 	handle_path /api/* {
-		reverse_proxy api:8000
+		reverse_proxy {$API_UPSTREAM:api:8000}
 	}
 
 	# The app uses hash routing, so a missing file returns 404.

@@ -9,6 +9,9 @@ Give both phones a trusted HTTPS address before practice work depends on them.
 ### Requirements
 
 - Deploy the frontend, API, worker, PostgreSQL, and persistent media using Docker Compose behind HTTPS.
+- On `107.173.165.46`, use the host Nginx for `record.apilab.ru` and the host PostgreSQL 17 for the `audio_practice` database. Serve the API under `/api/` on the same origin.
+- Deploy a checked source archive over a restricted SSH account. Keep production settings and media on the VPS between releases.
+- Use `server-config` to back up and import the PostgreSQL database and to merge explicitly named environment settings.
 - Apply Alembic migrations before the API and worker start.
 - Fetch the pinned speech model during the build and verify its checksum.
 - Leave Google sign-in unconfigured until Release 2.
