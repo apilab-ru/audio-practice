@@ -1,6 +1,7 @@
 .release-information {
   display: grid;
-  gap: 0.3rem;
+  gap: 0.55rem;
+  width: 100%;
 
   & h3 {
     margin: 0;
@@ -10,7 +11,27 @@
 
   & a {
     justify-self: start;
+    margin-top: 0.2rem;
     color: var(--practice-accent);
+    font-size: 0.92rem;
     text-decoration: underline;
+  }
+}
+
+.release-details {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.35rem 1.25rem;
+  margin: 0;
+  font-size: 0.95rem;
+
+  & dt {
+    color: var(--practice-muted);
+  }
+
+  & dd {
+    margin: 0;
+    color: var(--practice-ink);
+    overflow-wrap: anywhere;
   }
 }

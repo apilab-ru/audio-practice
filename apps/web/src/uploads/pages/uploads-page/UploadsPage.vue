@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router';
 import { ReleaseInformation } from '../../../catalog/components/release-information';
 import { SongCover } from '../../../catalog/components/song-cover';
 import { SongRow } from '../../../catalog/components/song-row';
+import { AppIcon } from '../../../shared/components/app-icon';
 import { AppNavigation } from '../../../shared/components/app-navigation';
 import { uploadCoverUrl, type UploadDetail } from '../../api/uploads-client';
 import { GoogleSignIn } from '../../components/google-sign-in';
@@ -33,6 +34,7 @@ const {
 } = useUploadWorkflow();
 
 const editing = ref(false);
+const selectedFileName = ref('');
 const needsDetails = computed(
   () =>
     upload.value?.status === 'needs_metadata' ||
@@ -47,6 +49,10 @@ watch(
   },
 );
 
+watch(upload, (item): void => {
+  if (!item) selectedFileName.value = '';
+});
+
 /** Present an upload like a catalog song. */
 function uploadRow(item: UploadDetail): {
   title: string;
@@ -60,6 +66,12 @@ function uploadRow(item: UploadDetail): {
     durationMs: item.durationMs ?? undefined,
     coverUrl: uploadCoverUrl(item),
   };
+}
+
+/** Update the displayed filename when the user chooses an audio file. */
+function updateSelectedFile(event: Event): void {
+  const input = event.currentTarget as HTMLInputElement;
+  selectedFileName.value = input.files?.[0]?.name ?? '';
 }
 
 /** Submit the chosen audio file and permissions. */
@@ -94,7 +106,7 @@ function uploadSrt(event: SubmitEvent): void {
   <main class="practice-page uploads-page">
     <header class="uploads-header">
       <h1>Uploads</h1>
-      <button v-if="user" class="practice-button" type="button" :disabled="busy" @click="logout">
+      <button v-if="user" class="uploads-sign-out" type="button" :disabled="busy" @click="logout">
         Sign out
       </button>
     </header>
@@ -112,10 +124,27 @@ function uploadSrt(event: SubmitEvent): void {
     <section v-else-if="!upload" class="practice-panel uploads-panel">
       <h2>Upload a recording</h2>
       <form class="uploads-form" @submit.prevent="uploadAudio">
-        <label>
-          Audio file
-          <input name="file" type="file" accept=".mp3,.wav,.aac,.m4a,.flac,.ogg" required />
-        </label>
+        <div class="upload-field">
+          <span class="upload-field-label">Audio file</span>
+          <label class="upload-dropzone">
+            <span class="upload-dropzone-icon" aria-hidden="true">
+              <AppIcon name="audio-lines" />
+            </span>
+            <span class="upload-dropzone-copy">
+              <strong>Choose file</strong>
+              <span>{{ selectedFileName || 'No file chosen' }}</span>
+            </span>
+            <input
+              aria-label="Audio file"
+              class="upload-file-input"
+              name="file"
+              type="file"
+              accept=".mp3,.wav,.aac,.m4a,.flac,.ogg"
+              required
+              @change="updateSelectedFile"
+            />
+          </label>
+        </div>
         <label class="upload-permission">
           <input name="sharing_confirmed" type="checkbox" checked required />
           <span>
@@ -123,17 +152,33 @@ function uploadSrt(event: SubmitEvent): void {
             download.
           </span>
         </label>
-        <button class="practice-button" :disabled="busy" type="submit">Upload recording</button>
+        <button
+          class="practice-button practice-button-primary upload-primary-action"
+          :disabled="busy"
+          type="submit"
+        >
+          Upload recording
+        </button>
       </form>
     </section>
 
     <section v-else class="practice-panel uploads-panel">
-      <h2>
-        {{ upload.metadata.title || 'Current recording' }}
-        <span v-if="upload.metadata.artist" class="upload-artist">
-          · {{ upload.metadata.artist }}
-        </span>
-      </h2>
+      <div class="upload-identity">
+        <SongCover class="upload-cover" :cover-url="uploadCoverUrl(upload)" />
+        <div class="upload-identity-copy">
+          <h2>{{ upload.metadata.title || 'Current recording' }}</h2>
+          <p v-if="upload.metadata.artist" class="upload-artist">
+            {{ upload.metadata.artist }}
+          </p>
+          <p v-if="upload.status === 'published'" class="upload-published-badge" role="status">
+            <span class="upload-published-icon" aria-hidden="true">
+              <AppIcon name="check" />
+            </span>
+            <span>Published in the catalog</span>
+          </p>
+        </div>
+      </div>
+
       <template v-if="upload.status === 'queued' || upload.status === 'processing'">
         <p v-if="upload.subtitleDraftStatus === 'requested'" role="status">
           {{ upload.status === 'queued' ? 'Subtitle draft queued…' : 'Generating subtitle draft…' }}
@@ -157,7 +202,6 @@ function uploadSrt(event: SubmitEvent): void {
       </template>
       <form v-else-if="needsDetails" class="uploads-form" @submit.prevent="correctMetadata">
         <p>Check the song details so we can look for matching timed subtitles.</p>
-        <SongCover class="upload-cover" :cover-url="uploadCoverUrl(upload)" />
         <label>
           Title
           <input name="title" :value="upload.metadata.title" maxlength="300" required />
@@ -174,7 +218,13 @@ function uploadSrt(event: SubmitEvent): void {
           Leave the album empty if you are not sure of its name. We will search for release
           information and subtitles again.
         </p>
-        <button class="practice-button" type="submit" :disabled="busy">Save details</button>
+        <button
+          class="practice-button practice-button-primary upload-primary-action"
+          type="submit"
+          :disabled="busy"
+        >
+          Save details
+        </button>
         <button v-if="editing" class="practice-button" type="button" @click="editing = false">
           Keep current details
         </button>
@@ -209,68 +259,82 @@ function uploadSrt(event: SubmitEvent): void {
             SRT file
             <input name="file" type="file" accept=".srt" required />
           </label>
-          <button class="practice-button" type="submit" :disabled="busy">Submit subtitles</button>
+          <button
+            class="practice-button practice-button-primary upload-primary-action"
+            type="submit"
+            :disabled="busy"
+          >
+            Submit subtitles
+          </button>
         </form>
-      </template>
-      <template v-else-if="upload.status === 'published'">
-        <p role="status">Published in the catalog.</p>
-        <RouterLink
-          v-if="upload.songId"
-          class="practice-button"
-          :to="{ name: 'song', params: { songId: upload.songId } }"
-        >
-          Open catalog entry
-        </RouterLink>
       </template>
       <p v-else-if="upload.status === 'failed'" role="alert">
         {{ upload.error ?? 'The recording could not be processed.' }}
       </p>
-      <p v-else role="status">This recording is no longer public.</p>
+      <p v-else-if="upload.status === 'withdrawn'" role="status">
+        This recording is no longer public.
+      </p>
+
       <ReleaseInformation v-if="upload.enrichment && !needsDetails" :release="upload.enrichment" />
-      <button
-        v-if="canWithdraw"
-        class="practice-button upload-withdraw"
-        type="button"
-        :disabled="busy"
-        @click="withdraw"
-      >
-        {{ upload.status === 'published' ? 'Withdraw recording' : 'Cancel upload' }}
-      </button>
-      <button
-        v-if="
-          upload.status === 'withdrawn' ||
-          upload.status === 'failed' ||
-          upload.status === 'published'
-        "
-        class="practice-button"
-        type="button"
-        :disabled="busy"
-        @click="reset"
-      >
-        Upload another recording
-      </button>
-      <button
-        v-if="upload.status === 'withdrawn'"
-        class="practice-button upload-withdraw"
-        type="button"
-        :disabled="busy"
-        @click="deleteRecording"
-      >
-        Delete recording
-      </button>
+
+      <div class="upload-actions">
+        <RouterLink
+          v-if="upload.status === 'published' && upload.songId"
+          class="practice-button practice-button-primary upload-primary-action"
+          :to="{ name: 'song', params: { songId: upload.songId } }"
+        >
+          Open catalog entry
+        </RouterLink>
+        <button
+          v-if="canWithdraw"
+          class="upload-text-button upload-withdraw"
+          type="button"
+          :disabled="busy"
+          @click="withdraw"
+        >
+          {{ upload.status === 'published' ? 'Withdraw recording' : 'Cancel upload' }}
+        </button>
+        <button
+          v-if="upload.status === 'withdrawn'"
+          class="upload-text-button upload-withdraw"
+          type="button"
+          :disabled="busy"
+          @click="deleteRecording"
+        >
+          Delete recording
+        </button>
+      </div>
     </section>
-    <section v-if="user && uploads.length" class="practice-panel uploads-panel">
-      <h2>Your recordings</h2>
-      <ul class="catalog-song-list uploads-list">
-        <li v-for="item in uploads" :key="item.uploadId">
-          <SongRow
-            :song="uploadRow(item)"
-            :aria-pressed="upload?.uploadId === item.uploadId"
-            :disabled="busy"
-            @click="selectUpload(item)"
-          />
-        </li>
-      </ul>
+
+    <section
+      v-if="user && uploads.length"
+      class="uploads-recordings"
+      aria-labelledby="uploads-recordings-heading"
+    >
+      <h2 id="uploads-recordings-heading">Your recordings</h2>
+      <div class="practice-panel uploads-recordings-panel">
+        <ul class="catalog-song-list uploads-list">
+          <li v-for="item in uploads" :key="item.uploadId">
+            <SongRow
+              :song="uploadRow(item)"
+              trailing-duration
+              :aria-pressed="upload?.uploadId === item.uploadId"
+              :disabled="busy"
+              @click="selectUpload(item)"
+            />
+          </li>
+        </ul>
+        <button
+          v-if="upload"
+          class="upload-another-row"
+          type="button"
+          :disabled="busy"
+          @click="reset"
+        >
+          <span class="upload-another-icon" aria-hidden="true">+</span>
+          <span>Upload another recording</span>
+        </button>
+      </div>
     </section>
   </main>
   <AppNavigation />

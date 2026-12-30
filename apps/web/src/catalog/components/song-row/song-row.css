@@ -50,3 +50,10 @@
     font-size: 0.9rem;
   }
 }
+
+.catalog-song-duration {
+  flex: none;
+  color: var(--practice-muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}

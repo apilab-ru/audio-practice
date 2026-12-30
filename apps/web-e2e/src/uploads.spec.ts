@@ -156,7 +156,8 @@ test('edits song details again and shows the release information', async ({ page
   });
 
   await page.goto('/#/uploads');
-  await expect(page.getByRole('heading', { name: 'Morning Train · Audio Practice' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Morning Train' })).toBeVisible();
+  await expect(page.getByRole('paragraph').filter({ hasText: 'Audio Practice' })).toBeVisible();
   await page.getByRole('button', { name: 'Edit song details' }).click();
   await page.getByRole('button', { name: 'Keep current details' }).click();
   await expect(page.getByLabel('SRT file')).toBeVisible();
@@ -273,7 +274,7 @@ test('generates a private SRT draft, then submits the edited text', async ({
 
   await editor.fill('1\n00:00:00,000 --> 00:00:02,000\nReviewed line.');
   await page.getByRole('button', { name: 'Submit draft' }).click();
-  await expect(page.getByRole('status')).toHaveText('Published in the catalog.');
+  await expect(page.getByRole('status')).toHaveText('Published in the catalog');
 
   // WebKit sends Blob parts but does not expose them to Playwright.
   if (browserName !== 'webkit') expect(submitted).toContain('Reviewed line.');

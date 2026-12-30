@@ -3,9 +3,7 @@
   "compilerOptions": {
     "outDir": "dist",
     "lib": ["es2022", "dom"],
-    "types": [
-      "vite/client"
-    ],
+    "types": ["vite/client"],
     "rootDir": "src",
     "jsx": "preserve",
     "jsxImportSource": "vue",
@@ -33,10 +31,5 @@
     "eslint.config.cjs",
     "eslint.config.mjs"
   ],
-  "include": [
-    "src/**/*.js",
-    "src/**/*.jsx",
-    "src/**/*.ts",
-    "src/**/*.vue"
-  ]
+  "include": ["src/**/*.js", "src/**/*.jsx", "src/**/*.ts", "src/**/*.vue"]
 }

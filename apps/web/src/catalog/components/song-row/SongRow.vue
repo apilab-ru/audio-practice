@@ -14,7 +14,7 @@ function details({ artist, durationMs }: RowSong): string {
 }
 
 /** A row links to a route when given one and otherwise acts as a button. */
-defineProps<{ song: RowSong; to?: RouteLocationRaw }>();
+defineProps<{ song: RowSong; to?: RouteLocationRaw; trailingDuration?: boolean }>();
 </script>
 
 <template>
@@ -26,8 +26,13 @@ defineProps<{ song: RowSong; to?: RouteLocationRaw }>();
     <SongCover :cover-url="song.coverUrl" :cover-style="song.coverStyle" />
     <span class="catalog-song-copy">
       <strong>{{ song.title }}</strong>
-      <span v-if="details(song)">{{ details(song) }}</span>
+      <span v-if="trailingDuration ? song.artist : details(song)">
+        {{ trailingDuration ? song.artist : details(song) }}
+      </span>
       <slot />
+    </span>
+    <span v-if="trailingDuration && song.durationMs" class="catalog-song-duration">
+      {{ formatSongDuration(song.durationMs) }}
     </span>
     <AppIcon name="chevron-right" />
   </component>
