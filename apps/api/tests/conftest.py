@@ -13,6 +13,21 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.schema import CreateSchema, DropSchema
 
 
+# Nx loads the local .env file, so tests start without optional providers.
+PROVIDER_SETTINGS = (
+    "DISCOGS_TOKEN",
+    "TINYASR_COMMAND",
+    "TINYASR_MODEL",
+    "TINYASR_VAD",
+)
+
+
+@pytest.fixture(autouse=True)
+def without_local_providers(monkeypatch):
+    for name in PROVIDER_SETTINGS:
+        monkeypatch.delenv(name, raising=False)
+
+
 @pytest.fixture
 def catalog(tmp_path, monkeypatch):
     test_database_url = os.environ.get("TEST_DATABASE_URL")

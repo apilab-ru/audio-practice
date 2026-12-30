@@ -41,15 +41,19 @@ Keep label text and its input on separate lines. Prettier owns Vue formatting.
 
 ## Local checks
 
-| Check | Command |
-| --- | --- |
-| Format the workspace | `npm run format` |
-| Lint | `npm run lint` |
-| Lint with automatic fixes | `npm run lint:fix` |
-| Web unit tests | `npm exec nx -- test @audio-practice/web` |
-| Production build | `npm exec nx -- build @audio-practice/web` |
-| Browser tests | `npm exec nx -- e2e @audio-practice/web-e2e` after installing Playwright browsers |
+| Check                     | Command                                                                           |
+| ------------------------- | --------------------------------------------------------------------------------- |
+| Format the workspace      | `npm run format`                                                                  |
+| Lint                      | `npm run lint`                                                                    |
+| Lint with automatic fixes | `npm run lint:fix`                                                                |
+| Type check                | `npm exec nx -- run-many -t typecheck`                                            |
+| Web unit tests            | `npm exec nx -- test @audio-practice/web`                                         |
+| API and database tests    | `npm exec nx -- test @audio-practice/api` with `TEST_DATABASE_URL` set            |
+| Production build          | `npm exec nx -- build @audio-practice/web`                                        |
+| Browser tests             | `npm exec nx -- e2e @audio-practice/web-e2e` after installing Playwright browsers |
 
-Add API and database checks when the backend is in place. Run integration tests
-against a dedicated test database. Keep real-device microphone and airplane-mode
-checks separate from simulated browser tests.
+Create `.venv` and install `apps/api/requirements-dev.txt` before the API tests.
+Install FFmpeg. Set `TEST_DATABASE_URL` to a dedicated PostgreSQL database.
+Without it, the database tests are skipped. CI fails on a skipped test.
+Keep real-device microphone and airplane-mode checks separate from simulated
+browser tests.
