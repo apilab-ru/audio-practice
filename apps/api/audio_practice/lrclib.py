@@ -17,7 +17,7 @@ TIMESTAMP = re.compile(r"\[(\d{1,5}):([0-5]\d)(?:[.:](\d{1,3}))?\]")
 OFFSET = re.compile(r"^\[offset:([+-]?\d{1,7})\]\s*$", re.M | re.I)
 LRCLIB_URL = "https://lrclib.net/api/search"
 DURATION_TOLERANCE_MS = 3000
-USER_AGENT = "AudioPractice/0.1 (https://record.apilab.ru)"
+USER_AGENT = "AudioPractice/0.1 (https://github.com/apilab-ru/audio-practice)"
 
 
 class LrclibRecording(CatalogModel):

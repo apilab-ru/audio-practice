@@ -27,7 +27,13 @@ npm exec nx -- build @audio-practice/web
 Run the checks through Nx. See the [check table](./docs/CONVENTIONS.md#local-checks).
 CI runs the same checks on each push and pull request.
 
-### Deploy
+### Production
+
+GitHub Actions deploys after CI passes for a push to `main`. Production
+provisioning, database backups and imports, and settings sync are documented in
+the `server-config` repository.
+
+### Deploy to a standalone server
 
 You need a server with Docker Compose. Point a DNS name at it. Open ports 80
 and 443. Clone the repository on the server and run these commands from its root.
