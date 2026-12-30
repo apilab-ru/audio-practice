@@ -73,3 +73,23 @@ The v1 upload flow has no timing preview and no separate local lyrics import.
 - Upload a recording, correct its metadata, submit an invalid SRT, and recover with a valid SRT without uploading the audio again.
 - Verify that a published entry can be opened from search and that withdrawing it removes public access.
 - Verify that the owner can generate a draft without publishing, edit it in the text area, and submit it. Verify that a validation error keeps the edits.
+
+## 5C. Upload readiness
+
+### Purpose
+
+Make uploads safe to open on the public deployment.
+
+### Requirements
+
+- Apply the project owner's decisions on subtitle rights and who can upload.
+- Limit the number of stored uploads for each user. Reject uploads when the media volume is nearly full.
+- Let the project owner withdraw any published song.
+- End a phrase before a long instrumental break when its LRC line has no end time.
+- Let the uploader correct a constant subtitle offset. An LRCLIB match can differ from the recording by up to 3 seconds.
+
+### Verification
+
+- Verify that a user who is not permitted to upload is rejected and that a user over the limit sees the reason.
+- Verify that the project owner can withdraw another user's song.
+- Upload a recording with a shifted subtitle match, correct the offset, and verify that the phrases line up in Shadow and Repeat.

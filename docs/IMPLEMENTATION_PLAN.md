@@ -15,22 +15,41 @@ Ship a mobile-friendly Vue app that lets learners download a song, practice spea
 | Speech                    | Benchmark sherpa-onnx WebAssembly with an English model in a Web Worker                                                                                           |
 | Delivery                  | Nx targets, Vitest, Playwright, pytest, CI, and Docker Compose behind HTTPS on the VPS                                                                            |
 
+## Current state
+
+Reviewed on 2026-12-30.
+
+- The [catalog and offline playback](implementation/02-catalog-and-offline.md) are implemented. The [upload API, worker, and upload screens](implementation/04-uploads.md) are implemented.
+- The speech lab recognizes phrases on desktop. The project owner reports that it works on an Android phone. The iPhone is untested.
+- Shadow and Repeat, practice progress, offline model installation, and Karaoke are not started.
+- CI, Docker Compose, and the HTTPS deployment are not started.
+
 ## Build order
 
-The repository starts with the Vue workspace. The backend, storage schema, and feature contracts in this plan are proposed implementation targets. Each step's linked document describes the requirements and verification.
+Deliver Shadow and Repeat before adding more upload features. Deploy early because phone microphone, PWA, and sign-in checks need trusted HTTPS. Ship in three releases. The section numbers in the linked specs are names. The list below sets the order.
 
-| Step | Module                                                                                                           | Depends on                                                     | Complete when                                                                                        |
-| ---- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| 1    | [Phone audio and speech spike](implementation/01-audio-spike.md)                                                 | Existing web scaffold and a permitted sample                   | The iPhone and Android results support a release decision for each practice mode                     |
-| 2A   | [Catalog API and media](implementation/02-catalog-and-offline.md#2a-catalog-api-and-media)                       | Shared catalog contract                                        | Seeded songs can be found, opened, and downloaded through the API                                    |
-| 2B   | [Offline downloads](implementation/02-catalog-and-offline.md#2b-offline-downloads)                               | 2A for playback. Step 1 model selection for recognition assets | The installed PWA opens, seeks, and recovers a downloaded lesson in airplane mode                    |
-| 3    | [Shadow and Repeat](implementation/03-practice.md#3-shadow-and-repeat)                                           | Step 1 and 2B                                                  | One complete cue can be played, repeated, scored, retried, and resumed offline                       |
-| 4    | [Karaoke](implementation/03-practice.md#4-karaoke)                                                               | Step 3 and the karaoke decision from step 1                    | A session produces per-cue results on phones with the app open                                       |
-| 5A   | [Sign-in, upload API, and worker](implementation/04-uploads.md#5a-upload-api-and-worker)                         | 2A and shared publication rules                                | Signed-in users can submit audio and the worker can process it through matching or subtitle fallback |
-| 5B   | [Upload screens and catalog publication](implementation/04-uploads.md#5b-upload-screens-and-catalog-publication) | 5A                                                             | A user can publish a playable upload, recover from a subtitle error, and withdraw the upload         |
-| 6    | [Verification and deployment](implementation/05-release.md)                                                      | 2B, 3, 5B, and the step 4 release decision                     | CI passes and the HTTPS demo supports the release flows                                              |
+### Release 1: practice a prepared lesson offline
 
-Settle shared payloads before splitting API and browser implementation. Step 2A can start during the phone spike. Steps 3 and 5A can proceed in parallel once their dependencies are ready. If phone results make karaoke scoring unreliable, prioritize releasing Shadow and Repeat and keep the karaoke limitation visible.
+1. **Baseline.** Commit the current work in reviewable parts. Add an Nx target for pytest. Run lint, unit tests, API tests, the production build, and browser tests in CI. Complete when CI passes on a clean checkout.
+2. **[Early deployment](implementation/05-release.md#6a-early-deployment).** Depends on 1. Complete when both phones open the catalog and the speech lab over HTTPS.
+3. **[Phone gate](implementation/01-audio-spike.md#phone-gate).** Depends on 2. Complete when the iPhone and Android results approve or reject the pinned model for Shadow and Repeat.
+4. **[Shadow and Repeat](implementation/03-practice.md#3-shadow-and-repeat).** Slices 3A and 3B depend on 1 and can run alongside 2 and 3. Slice 3C depends on the phone gate. Slice 3D follows 3A. Complete when a downloaded lesson can be practiced, scored, and resumed in airplane mode.
+5. **[Release checks](implementation/05-release.md#6b-release-checks).** Depends on 2 and 4. Complete when the deployed demo passes the Release 1 checks.
+
+### Release 2: open uploads to other people
+
+6. **[Upload readiness](implementation/04-uploads.md#5c-upload-readiness).** Depends on Release 1. Keep sign-in unconfigured on the public deployment until this step is complete. Limit upload changes to bug fixes until then.
+
+### Release 3: Karaoke
+
+7. **[Karaoke](implementation/03-practice.md#4-karaoke).** Depends on Shadow and Repeat and the playback leakage results. Drop this release if the results are unreliable with headphones.
+
+## Open decisions
+
+- **Subtitle rights.** LRCLIB does not grant rights to its lyrics, and a match publishes without review by the uploader. Decide whether a match publishes automatically or waits for the uploader's confirmation. Decide before Release 2.
+- **Who can upload.** Any Google account can publish to the public catalog. Decide between an allowlist and open sign-up with limits. Decide before Release 2.
+- **Release 1 lessons.** The three demo lessons have two phrases each. Choose at least one longer lesson with permitted audio and subtitles.
+- **Fallback model.** Choose a smaller model to test if the pinned model fails on the iPhone.
 
 ## Implementation references
 

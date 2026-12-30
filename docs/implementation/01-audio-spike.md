@@ -20,6 +20,16 @@ Select an English recognition model and determine which practice modes can ship 
 - Run local recognition in airplane mode. Record crashes, unavailable measurements, and repeatable playback or microphone failures.
 - Record the selected runtime and model version. Record acceptable size and latency targets and the release decision for each mode before implementing the offline model downloader. If karaoke is unreliable, document the limitation and prioritize Shadow and Repeat.
 
+## Phone gate
+
+Run this short check on the deployed lab before building the offline model installer.
+
+- Load the pinned model on a physical iPhone and Android phone. Record whether the page reloads or crashes.
+- Decode 20 phrases in a row with headphones. Record the turnaround and any failure.
+- Compare opening the microphone for each phrase with keeping it open between phrases. Record the delay and any change in playback volume or quality.
+- Use these proposed limits until the project owner sets others: a download of up to 40 MB, a turnaround of up to 1.5 seconds for a 5-second phrase, and no page reload during the 20 phrases.
+- Leave the singing and playback leakage comparison for Release 3.
+
 ## Run the spike
 
 The first candidate uses sherpa-onnx 1.12.36 with the English int8 Zipformer Small model. Fetch the pinned [browser bundle](https://huggingface.co/wundr-ai/zipformer-small-librispeech-en-wasm/tree/909bffc2f4de5447907a9fd25161dd1170324f1d) from the repository root.

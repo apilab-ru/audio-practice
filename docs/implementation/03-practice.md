@@ -16,6 +16,15 @@ Let the learner listen to a phrase, repeat it, and see which words the app recog
 - Offer retry, replay, and skip. Treat silence or unusable audio as a retry state.
 - Save attempts and the current cue on the device. Support the entire flow with a downloaded lesson and the app open.
 
+### Delivery slices
+
+Practice always plays the saved copy of a lesson. This gives online and offline practice one playback path.
+
+- **3A. One phrase.** Play a cue, record until the learner presses **OK**, recognize the phrase, and show the word results. Offer retry, replay, and skip. Use a predictable recognizer in tests and the speech lab's recognizer in the app.
+- **3B. Progress.** Save attempts and the current cue in IndexedDB. Restore them after a reload.
+- **3C. Offline model.** Install the approved model version once and share it across lessons. Verify each file's checksum. Request persistent browser storage. Show practice as ready offline only when the lesson and the model are stored.
+- **3D. Automatic finish.** Detect the end of the utterance from the microphone level. Keep **OK** available.
+
 ### Verification
 
 - Use a predictable transcript to test a match, each mismatch type, silence, retry, replay, and skip.
@@ -33,10 +42,10 @@ Let the learner practice continuously and review results by cue after playback.
 ### Requirements
 
 - Play the recording continuously and highlight the active cue.
-- Capture the microphone during playback. Assign recognized text to cue windows using playback-relative timing.
+- Capture the microphone during playback. Cut the captured audio into cue windows using the playback position. Recognize each window with the Shadow and Repeat recognizer.
 - Show results by cue after the session. Open a selected cue in Shadow and Repeat.
 - Support offline practice with the app open. Locked-screen scoring is outside v1.
-- Record phone and headphone limitations. Follow the release decision from step 1.
+- Record phone and headphone limitations. Follow the playback leakage results from step 1.
 
 ### Verification
 

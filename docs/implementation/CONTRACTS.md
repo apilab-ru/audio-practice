@@ -46,12 +46,12 @@ Song summaries use `songId`, `title`, `artist`, nullable `album`, `genres`, `dur
 | `SongMedia`        | `kind`, `contentType`, and `url`. V1 returns `kind: "audio"`. The same descriptor can describe a video when video support is added                         | API and downloader                        |
 | `Genre`            | Stable `key` for filtering and `label` for display                                                                                                         | Catalog API and offline lessons           |
 | `SubtitleCue`      | `id`, `startMs`, `endMs`, `text`. Cue offsets refer to the linked recording                                                                                | API, downloader, both practice modes      |
-| `SpeechRecognizer` | Load the selected runtime and model, accept microphone audio, emit transcript segments with timestamps relative to capture start, stop or cancel a session | Speech Web Worker, both practice modes    |
+| `SpeechRecognizer` | Prepare the selected runtime and model, turn one recorded phrase into text, or cancel                                                                      | Speech Web Worker, both practice modes    |
 | `PracticeAttempt`  | Local ID, song ID, cue ID, mode, transcript, word results, attempt time                                                                                    | Practice modes and progress storage       |
 | `OfflineDownload`  | Song ID, local song metadata and cues, complete media Blob, and a speech model version when a practice mode requires one                                   | Downloader, player, and offline status UI |
 | `UploadStatus`     | `queued`, `processing`, `needs_metadata`, `needs_subtitles`, `published`, `failed`, or `withdrawn`                                                         | API, worker and upload UI                 |
 
-Store completed lesson metadata and media in the service worker's Cache Storage. Commit the lesson index by song ID after its media is stored. Play the stored media through a local Blob URL. Store practice progress and attempts separately, keyed by song and cue. Keep cue IDs stable when downloading the same lesson again. Store the app shell and model assets in the service worker cache. Map the recognizer's timestamps to the playback position in the Karaoke session.
+Store completed lesson metadata and media in the service worker's Cache Storage. Commit the lesson index by song ID after its media is stored. Play the stored media through a local Blob URL. Store practice progress and attempts separately, keyed by song and cue. Keep cue IDs stable when downloading the same lesson again. Store the app shell and model assets in the service worker cache. In Karaoke, cut the captured audio into cue windows by playback position before recognition.
 
 ## PostgreSQL tables
 
