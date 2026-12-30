@@ -58,6 +58,31 @@ describe('matchWords', () => {
     ]);
   });
 
+  it('treats split words as one word', () => {
+    expect(describeMatch('to the city tonight', 'to the city town night')).toEqual([
+      'match to to',
+      'match the the',
+      'match city city',
+      'different tonight town night',
+    ]);
+    expect(describeMatch('Go in to town tonight', 'go into town to night')).toEqual([
+      'match Go go',
+      'match in into',
+      'match to into',
+      'match town town',
+      'match tonight to night',
+    ]);
+  });
+
+  it('keeps an extra word apart from a word that was heard correctly', () => {
+    expect(describeMatch('the station', 'the a station')).toEqual([
+      'match the the',
+      'unexpected a',
+      'match station station',
+    ]);
+    expect(describeMatch('a cat', 'cat')).toEqual(['missing a', 'match cat cat']);
+  });
+
   it('marks every word as missing when nothing was heard', () => {
     expect(describeMatch('Watch it', '')).toEqual(['missing Watch', 'missing it']);
   });
@@ -92,5 +117,16 @@ describe('markMatchedWords', () => {
         .map(({ text }) => text)
         .join(''),
     ).toBe(phrase);
+  });
+
+  it('marks the letters of a similar word and none of an unrelated word', () => {
+    const similar = markMatchedWords('waiting', matchWords('waiting', 'waited'));
+    const unrelated = markMatchedWords('waiting', matchWords('waiting', 'blue'));
+
+    expect(similar[0].letters).toEqual([
+      { text: 'wait', matched: true },
+      { text: 'ing', matched: false },
+    ]);
+    expect(unrelated[0].letters).toBeUndefined();
   });
 });

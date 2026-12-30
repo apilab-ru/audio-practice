@@ -17,4 +17,18 @@
     text-decoration-thickness: 0.12em;
     text-underline-offset: 0.2em;
   }
+
+  & .spoken-phrase-partial {
+    text-decoration: underline dotted var(--practice-error);
+    text-decoration-thickness: 0.12em;
+    text-underline-offset: 0.2em;
+
+    & [data-letters='matched'] {
+      color: var(--practice-accent);
+    }
+
+    & [data-letters='wrong'] {
+      color: var(--practice-error);
+    }
+  }
 }

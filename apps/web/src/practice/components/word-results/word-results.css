@@ -46,3 +46,10 @@
   color: var(--practice-muted);
   font-size: 0.75rem;
 }
+
+.word-results [data-letters='wrong'] {
+  color: var(--practice-error);
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}

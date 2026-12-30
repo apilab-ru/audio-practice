@@ -126,7 +126,11 @@ export function useShadowPractice(
 
     try {
       const progress = await loadProgress(songId);
-      attempts.value = progress.attempts;
+      const phrases = new Map(saved.lesson.cues.map(({ id, text }) => [id, text]));
+      attempts.value = progress.attempts.map((attempt) => ({
+        ...attempt,
+        words: matchWords(phrases.get(attempt.cueId) ?? '', attempt.transcript),
+      }));
       cueIndex.value = Math.max(
         0,
         saved.lesson.cues.findIndex(({ id }) => id === progress.cueId),

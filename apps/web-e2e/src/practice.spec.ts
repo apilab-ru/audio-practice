@@ -202,9 +202,9 @@ test('scores phrases, offers retry, replay and skip, and restores progress', asy
     await expect(words).toHaveText([
       /The\s*missing/,
       /morning\s*matched/,
-      /train\s*heard\s*“BRAIN”/,
+      /train\s*heard\s*brain/,
       /is\s*matched/,
-      /NOW\s*extra word/,
+      /now\s*extra word/,
       /waiting\s*matched/,
     ]);
     await expect(page.getByText('Attempts for this phrase: 2.')).toBeVisible();
@@ -318,6 +318,25 @@ test('replays the phrase at any time', async ({ page }) => {
     await expect(ok).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(replay).toBeEnabled();
+  } finally {
+    server.close();
+  }
+});
+
+test('shows a word heard as two words as one difference', async ({ page }) => {
+  const { server, origin } = await startServer({ heard: 'THE MORNING TRAIN IS WAIT IN' });
+
+  try {
+    await replaceMicrophone(page);
+    await openPractice(page, origin);
+    await page.getByRole('button', { name: 'Listen and repeat' }).click();
+    await page.getByRole('button', { name: 'OK' }).click();
+    await expect(page.getByText('4 of 5 words matched')).toBeVisible();
+    const words = page.getByRole('list', { name: 'Word matching' }).getByRole('listitem');
+    await expect(words).toHaveCount(5);
+    await expect(words.last()).toHaveText(/^\s*waiting\s*heard\s*wait in\s*$/);
+    await expect(words.last().locator('[data-letters="wrong"]')).toHaveText(['g']);
+    await expect(page.locator('.spoken-phrase [data-letters="wrong"]')).toHaveText(['g']);
   } finally {
     server.close();
   }
