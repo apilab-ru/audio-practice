@@ -3,8 +3,12 @@ import { nxE2EPreset } from '@nx/playwright/preset';
 import { getReadyUrl, workspaceRoot } from '@nx/devkit';
 
 const isCI = !!process.env['CI'];
+const developmentHost = process.env['WEB_DEV_HOST'] || 'localhost';
+const developmentProtocol = process.env['WEB_HTTPS_CERT'] ? 'https' : 'http';
 // getReadyUrl moves the address to the port the server task reported.
-const webServerAddress = getReadyUrl(isCI ? 'http://localhost:4300' : 'http://localhost:4200');
+const webServerAddress = getReadyUrl(
+  isCI ? 'http://localhost:4300' : `${developmentProtocol}://${developmentHost}:4200`,
+);
 
 // For CI, you may want to set BASE_URL to the deployed application.
 const baseURL = process.env['BASE_URL'] || webServerAddress;
