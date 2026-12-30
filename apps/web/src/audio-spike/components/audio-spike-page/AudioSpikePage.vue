@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue';
 import { formatCueTime, parseSpikeCues, type SpikeCue } from '../../models/cues';
-import { openSpikeMicrophone, type SpikeMicrophone } from '../../speech/microphone';
+import {
+  createMicrophone,
+  type Microphone,
+  type MicrophoneCapture,
+} from '../../../speech/microphone';
+import { createSpeechRecognizer } from '../../../speech/speech-recognizer';
 
 type ModelState = 'idle' | 'loading' | 'ready';
 type Phase = 'idle' | 'preview' | 'recording' | 'decoding';
@@ -19,11 +24,6 @@ interface Result extends Sample {
   text: string;
   latencyMs: number;
 }
-
-type WorkerReply =
-  | { type: 'ready'; bytes: number }
-  | { type: 'result'; text: string; heapBytes?: number }
-  | { type: 'error'; message: string };
 
 const audio = ref<HTMLAudioElement>();
 const audioUrl = ref('');
@@ -51,12 +51,11 @@ const cueReady = computed(() =>
 );
 const canRecord = computed(() => cueReady.value && micReady.value && modelState.value === 'ready');
 
-let worker: Worker | undefined;
-let mic: SpikeMicrophone | undefined;
+const recognizer = createSpeechRecognizer();
+let microphone: Microphone | undefined;
+let mic: MicrophoneCapture | undefined;
 let pending: Sample | undefined;
 let timer: number | undefined;
-let loadTimer: number | undefined;
-let workerStartedAt = 0;
 let chunks: Float32Array<ArrayBuffer>[] = [];
 let disposed = false;
 
@@ -118,55 +117,18 @@ function showError(cause: unknown): void {
   error.value = cause instanceof Error ? cause.message : String(cause);
 }
 
-/** Track the worker response and collect each completed measurement. */
-function receiveWorkerReply({ data }: MessageEvent<WorkerReply>): void {
-  if (data.type === 'ready') {
-    window.clearTimeout(loadTimer);
-    modelBytes.value = data.bytes;
-    modelState.value = 'ready';
-  }
-
-  if (data.type === 'result' && pending) {
-    heapBytes.value = Math.max(data.heapBytes ?? 0, heapBytes.value);
-    results.value.unshift({
-      ...pending,
-      text: data.text,
-      latencyMs: Math.round(performance.now() - workerStartedAt),
-    });
-    pending = undefined;
-    phase.value = 'idle';
-  }
-
-  if (data.type === 'error') {
-    closeWorker(data.message);
-  }
-}
-
-/** Release a failed worker so its model load can be retried. */
-function closeWorker(message: string): void {
-  window.clearTimeout(loadTimer);
-  worker?.terminate();
-  worker = undefined;
-  pending = undefined;
-  modelState.value = 'idle';
-  phase.value = 'idle';
-  showError(message);
-}
-
 /** Load the same-origin runtime and model before recording offline. */
-function prepareModel(): void {
+async function prepareModel(): Promise<void> {
   modelState.value = 'loading';
   error.value = '';
 
   try {
-    const base = new URL(import.meta.env.BASE_URL, location.href);
-    worker = new Worker(new URL('audio-spike-recognizer.js', base));
-    worker.onmessage = receiveWorkerReply;
-    worker.onerror = (event): void => closeWorker(event.message || 'The speech worker failed.');
-    loadTimer = window.setTimeout(() => closeWorker('The model load timed out.'), 90_000);
-    worker.postMessage({ type: 'prepare', baseUrl: new URL('spike-model/', base).href });
+    modelBytes.value = await recognizer.prepare();
+    modelState.value = 'ready';
   } catch (cause) {
-    closeWorker(cause instanceof Error ? cause.message : String(cause));
+    modelState.value = 'idle';
+
+    if (!disposed) showError(cause);
   }
 }
 
@@ -176,12 +138,19 @@ async function enableMicrophone(): Promise<void> {
   error.value = '';
 
   try {
-    const activeMic = await openSpikeMicrophone((samples): void => {
-      if (phase.value === 'recording') chunks.push(samples);
-    });
+    microphone ??= createMicrophone();
+    const activeMic = await microphone.open(
+      (samples): void => {
+        if (phase.value === 'recording') chunks.push(samples);
+      },
+      (): void => {
+        disableMicrophone();
+        showError('The microphone was interrupted. Enable it again.');
+      },
+    );
 
     if (disposed) {
-      activeMic.close();
+      activeMic.stop();
 
       return;
     }
@@ -197,7 +166,7 @@ async function enableMicrophone(): Promise<void> {
 
 /** Close the hardware stream. */
 function disableMicrophone(): void {
-  mic?.close();
+  mic?.stop();
   mic = undefined;
   micReady.value = false;
 }
@@ -240,7 +209,7 @@ async function previewCue(): Promise<void> {
 async function record(mode: SampleMode): Promise<void> {
   const cue = selectedCue.value;
   const player = audio.value;
-  if (!cue || !player || !mic || !worker) return;
+  if (!cue || !player || !mic) return;
 
   stopPreview();
   player.pause();
@@ -267,13 +236,13 @@ async function record(mode: SampleMode): Promise<void> {
   }
 }
 
-/** Send the captured microphone samples to the worker and start measuring turnaround time. */
-function finishSample(): void {
-  if (phase.value !== 'recording' || !mic || !worker || !pending) return;
+/** Recognize the captured microphone samples and measure the turnaround time. */
+async function finishSample(): Promise<void> {
+  if (phase.value !== 'recording' || !mic || !pending) return;
 
   window.clearTimeout(timer);
   phase.value = 'decoding';
-  workerStartedAt = performance.now();
+  const startedAt = performance.now();
   audio.value?.pause();
   const samples = new Float32Array(chunks.reduce((count, part) => count + part.length, 0));
   let offset = 0;
@@ -293,8 +262,24 @@ function finishSample(): void {
     return;
   }
 
-  pending.seconds = samples.length / mic.sampleRate;
-  worker.postMessage({ type: 'decode', samples, sampleRate: mic.sampleRate }, [samples.buffer]);
+  const sample = { ...pending, seconds: samples.length / mic.sampleRate };
+  pending = undefined;
+
+  try {
+    const result = await recognizer.recognize(samples, mic.sampleRate);
+    heapBytes.value = Math.max(result.heapBytes ?? 0, heapBytes.value);
+    results.value.unshift({
+      ...sample,
+      text: result.text,
+      latencyMs: Math.round(performance.now() - startedAt),
+    });
+  } catch (cause) {
+    modelState.value = 'idle';
+
+    if (!disposed) showError(cause);
+  } finally {
+    phase.value = 'idle';
+  }
 }
 
 /** Format byte counts for the benchmark display. */
@@ -305,10 +290,10 @@ function megabytes(bytes: number): string {
 onUnmounted((): void => {
   disposed = true;
   window.clearTimeout(timer);
-  window.clearTimeout(loadTimer);
   audio.value?.pause();
   disableMicrophone();
-  worker?.terminate();
+  microphone?.close();
+  recognizer.close();
   URL.revokeObjectURL(audioUrl.value);
   URL.revokeObjectURL(coverUrl.value);
 });

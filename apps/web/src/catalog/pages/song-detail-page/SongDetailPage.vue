@@ -194,6 +194,14 @@ async function updateOfflineRecording(
         <h2>Offline playback</h2>
         <p>The recording and downloads are unavailable for this preview song.</p>
       </section>
+      <RouterLink
+        v-if="saved?.ready"
+        class="practice-button song-detail-practice"
+        :to="{ name: 'practice', params: { songId }, query: route.query }"
+      >
+        <AppIcon name="audio-lines" />
+        Shadow and Repeat
+      </RouterLink>
     </template>
     <p v-else-if="status === 'loading'" class="practice-panel" role="status">Loading song…</p>
     <div v-else-if="status === 'failed'" class="practice-panel">

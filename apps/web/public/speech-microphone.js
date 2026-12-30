@@ -1,4 +1,4 @@
-class SpikeMicrophone extends AudioWorkletProcessor {
+class SpeechMicrophone extends AudioWorkletProcessor {
   /** Copy the input channel to the page. The output remains silent. */
   process(inputs) {
     const channel = inputs[0]?.[0];
@@ -12,4 +12,4 @@ class SpikeMicrophone extends AudioWorkletProcessor {
   }
 }
 
-registerProcessor('spike-microphone', SpikeMicrophone);
+registerProcessor('speech-microphone', SpeechMicrophone);

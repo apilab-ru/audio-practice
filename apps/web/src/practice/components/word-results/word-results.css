@@ -1,0 +1,48 @@
+.word-results {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.word-results-summary {
+  font-weight: 700;
+}
+
+.word-results-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+
+  & li {
+    display: grid;
+    border: 1px solid var(--practice-border);
+    border-radius: 0.6rem;
+    padding: 0.3rem 0.55rem;
+
+    &[data-kind='match'] {
+      background: var(--practice-tint);
+    }
+
+    &[data-kind='missing'] {
+      border-style: dashed;
+      border-color: var(--practice-muted);
+    }
+
+    &[data-kind='different'],
+    &[data-kind='unexpected'] {
+      border-color: var(--practice-ink);
+    }
+  }
+}
+
+.word-results-word {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.word-results-label {
+  color: var(--practice-muted);
+  font-size: 0.75rem;
+}

@@ -1,0 +1,69 @@
+.shadow-practice {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+
+.shadow-practice-header {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+
+  & p {
+    color: var(--practice-muted);
+    font-size: 0.86rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+.shadow-practice-back {
+  min-width: 2.625rem;
+  padding-inline: 0.5rem;
+}
+
+.shadow-practice-panel {
+  display: grid;
+  gap: 0.75rem;
+
+  & h2 {
+    color: var(--practice-muted);
+    font-size: 0.86rem;
+  }
+}
+
+.shadow-practice-phrase {
+  font-size: clamp(1.3rem, 6vw, 1.7rem);
+  line-height: 1.3;
+  font-weight: 700;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.shadow-practice-status,
+.shadow-practice-note {
+  color: var(--practice-muted);
+}
+
+.shadow-practice-note {
+  font-size: 0.8rem;
+}
+
+.shadow-practice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+
+  & .practice-button:disabled {
+    opacity: 0.55;
+  }
+}
+
+.shadow-practice-primary {
+  border-color: var(--practice-accent);
+  background: var(--practice-accent);
+  color: var(--practice-surface);
+
+  &:hover {
+    color: var(--practice-accent);
+  }
+}

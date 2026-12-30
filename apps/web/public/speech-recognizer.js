@@ -14,7 +14,8 @@ async function prepare(baseUrl) {
     assets.map(async (file) => {
       const response = await fetch(new URL(file, baseUrl));
 
-      if (!response.ok) {
+      // A development server can answer a missing file with the app page.
+      if (!response.ok || response.headers.get('content-type')?.startsWith('text/html')) {
         throw new Error(`Could not load ${file} (${response.status}).`);
       }
 
