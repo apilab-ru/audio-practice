@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+import pytest
 from audio_practice import discogs
 from audio_practice.auth import utc_now
 
@@ -15,7 +16,10 @@ class FixtureResponse:
         return self.body
 
 
-def test_enrichment_checks_tracklist_and_keeps_source_and_expiration(monkeypatch):
+@pytest.mark.parametrize("artist_credit", ["Audio Practice", "Audio Practice (2)"])
+def test_enrichment_checks_tracklist_and_keeps_source_and_expiration(
+    monkeypatch, artist_credit
+):
     def get(url, *, headers, timeout, params=None):
         assert headers["Authorization"] == "Discogs token=fixture"
         if url.endswith("/database/search"):
@@ -27,7 +31,7 @@ def test_enrichment_checks_tracklist_and_keeps_source_and_expiration(monkeypatch
         return FixtureResponse(
             {
                 "title": "On the Move",
-                "artists": [{"name": "Audio Practice"}],
+                "artists": [{"name": artist_credit}],
                 "tracklist": [
                     {
                         "title": "Morning Train"

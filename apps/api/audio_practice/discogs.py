@@ -1,4 +1,5 @@
 from datetime import timedelta
+import re
 from typing import Optional
 
 import requests
@@ -8,10 +9,18 @@ from .contracts import ReleaseMetadata
 
 API_ORIGIN = "https://api.discogs.com"
 CACHE_LIFETIME = timedelta(hours=5)
+ARTIST_DISAMBIGUATOR = re.compile(r" \([0-9]+\)$")
 
 
 def normalized(value: Optional[str]) -> str:
     return " ".join((value or "").casefold().split())
+
+
+def matching_artist(artist: str, credit: Optional[str]) -> bool:
+    """Accept a Discogs credit with its numeric name disambiguator."""
+    expected = normalized(artist)
+    name = normalized(credit)
+    return expected == name or expected == ARTIST_DISAMBIGUATOR.sub("", name)
 
 
 def discogs_release(
@@ -65,10 +74,7 @@ def find_release(
             artists = track.get("artists") or performers
             if normalized(track.get("title")) != normalized(title):
                 continue
-            if not any(
-                normalized(entry.get("name")) == normalized(artist)
-                for entry in artists
-            ):
+            if not any(matching_artist(artist, entry.get("name")) for entry in artists):
                 continue
 
             now = utc_now()

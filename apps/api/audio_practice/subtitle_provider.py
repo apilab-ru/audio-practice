@@ -26,12 +26,15 @@ def matching_recording(
     return (
         normalized(actual.title) == normalized(candidate.title)
         and normalized(actual.artist) == normalized(candidate.artist)
-        and (
-            not actual.album or normalized(actual.album) == normalized(candidate.album)
-        )
         and normalized(actual.version_label) == normalized(candidate.version_label)
         and abs(actual.duration_ms - candidate.duration_ms) <= tolerance_ms
     )
+
+
+def matching_album(expected: Optional[str], candidate: Optional[str]) -> bool:
+    """Identify a known album that can help choose between recordings."""
+    album = normalized(expected)
+    return bool(album) and album == normalized(candidate)
 
 
 def read_subtitle_response(response: requests.Response) -> bytearray:

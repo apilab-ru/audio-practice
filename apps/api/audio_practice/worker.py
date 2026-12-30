@@ -32,6 +32,7 @@ from .models import Genre, Job, Song, Subtitles, UserUpload
 from .subtitle_provider import (
     DURATION_TOLERANCE_MS,
     RecordingMetadata,
+    matching_album,
     matching_recording,
 )
 from .subtitles import SubtitleError
@@ -192,6 +193,7 @@ def catalog_match(session: Session, recording: RecordingMetadata) -> list[Subtit
         )
     )
     matches = []
+    album_matches = []
     for candidate, text in candidates:
         metadata = RecordingMetadata(
             title=candidate.title,
@@ -210,10 +212,11 @@ def catalog_match(session: Session, recording: RecordingMetadata) -> list[Subtit
             continue
 
         matches.append(cues)
-        if len(matches) > 1:
-            return []
+        if matching_album(recording.album, metadata.album):
+            album_matches.append(cues)
 
-    return matches[0] if matches else []
+    preferred = album_matches or matches
+    return preferred[0] if len(preferred) == 1 else []
 
 
 def apply_recording(

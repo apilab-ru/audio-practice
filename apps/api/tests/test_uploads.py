@@ -112,7 +112,7 @@ def test_match_publish_and_owner_withdraw(catalog, auth_config, monkeypatch):
     assert run_once(sessions, media_root)
     assert upload_status(client, upload_id)["status"] == "needs_metadata"
     assert (
-        correct(client, upload_id, "Morning Train", album="On the Move").status_code
+        correct(client, upload_id, "Morning Train", album="Unrecognized file tag").status_code
         == 200
     )
     assert run_once(sessions, media_root)
@@ -219,7 +219,13 @@ def test_reclaims_expired_lease_and_ignores_stale_completion(catalog, auth_confi
     assert client.get(f"/songs/{claimed.song_id}/media/").status_code == 404
 
 
-def test_ambiguous_prepared_matches_require_subtitles(catalog, auth_config):
+@pytest.mark.parametrize(
+    ("other_album", "expected_status"),
+    [("On the Move", "needs_subtitles"), ("Another album", "published")],
+)
+def test_album_can_disambiguate_prepared_matches(
+    catalog, auth_config, other_album, expected_status
+):
     client, engine, media_root, _ = catalog
     sign_in(client)
     upload_id = upload(client).json()["uploadId"]
@@ -235,7 +241,7 @@ def test_ambiguous_prepared_matches_require_subtitles(catalog, auth_config):
                 id="demo-another-morning-train",
                 title=original.title,
                 artist=original.artist,
-                album=original.album,
+                album=other_album,
                 duration_ms=original.duration_ms,
                 media_key=original.media_key,
                 media_kind=original.media_kind,
@@ -259,7 +265,7 @@ def test_ambiguous_prepared_matches_require_subtitles(catalog, auth_config):
         == 200
     )
     run_once(sessions, media_root)
-    assert upload_status(client, upload_id)["status"] == "needs_subtitles"
+    assert upload_status(client, upload_id)["status"] == expected_status
 
 
 def test_worker_enriches_and_loads_lrclib_subtitles_in_one_attempt(

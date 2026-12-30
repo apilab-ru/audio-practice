@@ -8,6 +8,7 @@ from pydantic import Field, TypeAdapter, ValidationError
 from .contracts import CatalogModel, SubtitleCue, validate_cues
 from .subtitle_provider import (
     RecordingMetadata,
+    matching_album,
     matching_recording,
     read_subtitle_response,
 )
@@ -79,8 +80,6 @@ def load_lrclib_subtitles(lookup: RecordingMetadata) -> list[SubtitleCue]:
         return []
 
     params = {"track_name": lookup.title, "artist_name": lookup.artist}
-    if lookup.album:
-        params["album_name"] = lookup.album
 
     try:
         with requests.get(
@@ -99,7 +98,12 @@ def load_lrclib_subtitles(lookup: RecordingMetadata) -> list[SubtitleCue]:
         LOGGER.warning("LRCLIB did not provide an eligible timed subtitle match.")
         return []
 
-    recordings.sort(key=lambda item: abs(item.duration * 1000 - lookup.duration_ms))
+    recordings.sort(
+        key=lambda item: (
+            not matching_album(lookup.album, item.album_name),
+            abs(item.duration * 1000 - lookup.duration_ms),
+        )
+    )
     for recording in recordings:
         if recording.instrumental or not recording.synced_lyrics:
             continue

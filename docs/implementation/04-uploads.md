@@ -14,12 +14,12 @@ Process a recording and its subtitles before the lesson becomes publicly availab
 - Accept MP3, WAV, AAC, M4A, FLAC, and Ogg audio up to 50 MiB. Accept SRT files up to 256 KiB.
 - Save the uploaded file to the persistent volume and record its processing status. Read title, artist, album, genre, and duration from the file when available.
 - Require the uploader to confirm permission to share the audio and subtitles publicly and for offline download.
-- Enrich online release metadata with authenticated Discogs Database Search. Search by track and artist. Use album when available. Inspect the release tracklist before attaching album, genre, style, or year. If no release matches the album, search again without it, because file tags often hold an informal album name.
+- Enrich online release metadata with authenticated Discogs Database Search. Search by track and artist. Use album when available. Inspect the release tracklist before attaching album, genre, style, or year. Accept a Discogs artist credit with its numeric disambiguation suffix when the base name matches the uploader’s artist. If no release matches the album, search again without it, because file tags often hold an informal album name.
 - Search Discogs again after each metadata correction. Drop the release information found for the earlier details. Keep the new release information while the upload waits for subtitles.
 - Keep the Discogs release ID and source link when enrichment is available. Follow its freshness and storage terms. Use uploader-supplied metadata in offline lessons.
-- Search prepared catalog entries first when matching subtitles. Match title and artist, then album or version and duration. Use LRCLIB matches as described below. Attach a clear match automatically.
+- Search prepared catalog entries first when matching subtitles. Match title, artist, version, and duration. If multiple usable entries match, prefer entries from the stated album when any exist. Attach a prepared entry automatically only when the selection is unique.
 - Read the audio tags, look up release metadata, and look for timed subtitles during the same worker attempt. Keep the same upload ID when the owner corrects the metadata or submits SRT.
-- Use LRCLIB as the first external subtitle provider. Search its API by title, artist, and album when available. Allow a duration difference of up to 3 seconds and use the closest usable match. No approval list is required. Accept synchronized lyrics only when the returned recording metadata matches. Keep the SRT fallback available when LRCLIB cannot supply an eligible match.
+- Use LRCLIB as the first external subtitle provider. Search its API by title and artist. Allow a duration difference of up to 3 seconds. Prefer a usable match from the stated album when one exists. Otherwise use the closest usable match by duration. No approval list is required. Accept synchronized lyrics only when the returned recording metadata matches. Keep the SRT fallback available when LRCLIB cannot supply an eligible match.
 - If there is no clear match, accept corrected title and artist and optional album or version. Retry matching against the existing recording. If matching still fails, accept an SRT file.
 - Let the owner request a private TinyASR draft from the saved upload when matching fails. Run the configured English model locally on recordings up to 20 minutes. Reuse the upload job and keep the recording private until the owner submits reviewed SRT.
 - If TinyASR finds no usable words in the original mix, retry on a temporary voice-focused copy. Preserve the original audio and time offsets. Let the uploader review incomplete drafts.
@@ -30,6 +30,7 @@ Process a recording and its subtitles before the lesson becomes publicly availab
 
 - Test a clear match, ambiguous metadata, successful matching after correction, and a valid SRT fallback.
 - Verify that an LRCLIB match publishes in the same worker attempt. Verify that a mismatched recording, invalid cue times, and an unavailable LRCLIB leave the upload private.
+- Verify that an incorrect album still allows an eligible subtitle match. Verify that the correct album breaks a tie between usable matches.
 - Test malformed and out-of-bounds SRT and check the returned cue numbers.
 - Test worker recovery after an interrupted claim. Verify that retries yield one publication and that a withdrawn upload cannot be published by a stale job.
 - Verify that a valid Google credential starts a session, an invalid credential is rejected, and a signed-out request cannot create an upload. Verify that signing out ends the app session.

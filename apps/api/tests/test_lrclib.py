@@ -1,5 +1,6 @@
 import json
 
+import pytest
 import requests
 from audio_practice import lrclib
 from audio_practice.subtitle_provider import RecordingMetadata
@@ -7,6 +8,8 @@ from audio_practice.subtitle_provider import RecordingMetadata
 LOOKUP = RecordingMetadata(
     title="Practice phrase", artist="Audio Practice", album="Demo", duration_ms=3000
 )
+
+
 def test_lrclib_fetches_by_metadata_and_converts_lrc(monkeypatch):
     status = {
         "id": 12345,
@@ -28,7 +31,6 @@ def test_lrclib_fetches_by_metadata_and_converts_lrc(monkeypatch):
         assert kwargs["params"] == {
             "track_name": LOOKUP.title,
             "artist_name": LOOKUP.artist,
-            "album_name": LOOKUP.album,
         }
         assert kwargs["headers"]["User-Agent"].startswith("AudioPractice/")
         assert kwargs["allow_redirects"] is False
@@ -46,6 +48,7 @@ def test_lrclib_fetches_by_metadata_and_converts_lrc(monkeypatch):
     ]
 
     status["duration"] = 6.0
+    status["albumName"] = "Different album"
     assert len(lrclib.load_lrclib_subtitles(LOOKUP)) == 2
 
     status["duration"] = 6.1
@@ -54,6 +57,39 @@ def test_lrclib_fetches_by_metadata_and_converts_lrc(monkeypatch):
     status["duration"] = 3.0
     status["trackName"] = "Different track"
     assert lrclib.load_lrclib_subtitles(LOOKUP) == []
+
+
+@pytest.mark.parametrize(
+    ("album", "expected"),
+    [(" Demo ", "Preferred album"), ("Unknown album", "Closest duration")],
+)
+def test_lrclib_prefers_the_album_only_when_it_matches(monkeypatch, album, expected):
+    recording = {"trackName": LOOKUP.title, "artistName": LOOKUP.artist}
+    results = [
+        {
+            **recording,
+            "albumName": "Another album",
+            "duration": 3.0,
+            "syncedLyrics": "[00:00.30]Closest duration",
+        },
+        {
+            **recording,
+            "albumName": "Demo",
+            "duration": 3.5,
+            "syncedLyrics": "[00:00.30]Preferred album",
+        },
+    ]
+
+    def get(*args, **kwargs):
+        response = requests.Response()
+        response.status_code = 200
+        response._content = json.dumps(results).encode()
+        response._content_consumed = True
+        return response
+
+    monkeypatch.setattr(lrclib.requests, "get", get)
+    cues = lrclib.load_lrclib_subtitles(LOOKUP.model_copy(update={"album": album}))
+    assert [cue.text for cue in cues] == [expected]
 
 
 def test_lrclib_returns_no_cues_when_the_track_is_not_found(monkeypatch):
