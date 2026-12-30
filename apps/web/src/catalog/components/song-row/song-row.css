@@ -1,0 +1,52 @@
+.catalog-song-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.25rem 0 0;
+}
+
+.catalog-song {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.55rem 0.25rem 0.55rem 0;
+  border-bottom: 1px solid var(--practice-border);
+
+  &:is(button) {
+    width: 100%;
+    border-width: 0 0 1px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  &[aria-pressed='true'] {
+    background: var(--practice-tint);
+
+    & .song-cover {
+      background: var(--practice-surface);
+    }
+  }
+
+  & > .app-icon {
+    color: var(--practice-muted);
+  }
+
+  &:hover {
+    background: var(--practice-tint);
+  }
+}
+
+.catalog-song-copy {
+  display: grid;
+  gap: 0.05rem;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+
+  & span {
+    color: var(--practice-muted);
+    font-size: 0.9rem;
+  }
+}
