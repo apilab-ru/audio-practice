@@ -58,7 +58,7 @@ function uploadRow(item: UploadDetail): {
     title: item.metadata.title || 'Untitled recording',
     artist: item.metadata.artist,
     durationMs: item.durationMs ?? undefined,
-    coverUrl: uploadCoverUrl(item.uploadId, item.metadata),
+    coverUrl: uploadCoverUrl(item),
   };
 }
 
@@ -157,10 +157,7 @@ function uploadSrt(event: SubmitEvent): void {
       </template>
       <form v-else-if="needsDetails" class="uploads-form" @submit.prevent="correctMetadata">
         <p>Check the song details so we can look for matching timed subtitles.</p>
-        <SongCover
-          class="upload-cover"
-          :cover-url="uploadCoverUrl(upload.uploadId, upload.metadata)"
-        />
+        <SongCover class="upload-cover" :cover-url="uploadCoverUrl(upload)" />
         <label>
           Title
           <input name="title" :value="upload.metadata.title" maxlength="300" required />

@@ -362,6 +362,15 @@ def test_correcting_details_searches_discogs_again(catalog, auth_config, monkeyp
     assert found["enrichment"]["releaseId"] == 7
     assert albums == [None, "Wrong", "First Album"]
 
+    monkeypatch.setattr(
+        "audio_practice.cover.archive_cover",
+        lambda artist, album: b"art" if album == "First Album" else None,
+    )
+    with sessions.begin() as session:
+        song = session.get(Song, session.get(Job, upload_id).song_id)
+        song.album = None
+    assert client.get(f"/uploads/{upload_id}/cover").content == b"art"
+
     response = correct(client, upload_id, "Another song", album="Other")
     assert response.json()["enrichment"] is None
 

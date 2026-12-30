@@ -139,8 +139,12 @@ export function deleteUpload(uploadId: string): Promise<void> {
 }
 
 /** Get the owner's cover URL, which changes with the details used to find it. */
-export function uploadCoverUrl(uploadId: string, metadata: UploadMetadata): string {
-  const details = new URLSearchParams({ artist: metadata.artist, album: metadata.album ?? '' });
+export function uploadCoverUrl({ uploadId, metadata, enrichment }: UploadDetail): string {
+  const details = new URLSearchParams({
+    artist: metadata.artist,
+    album: metadata.album ?? '',
+    release: String(enrichment?.releaseId ?? ''),
+  });
 
   return `/api/uploads/${encodeURIComponent(uploadId)}/cover?${details}`;
 }

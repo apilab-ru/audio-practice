@@ -19,7 +19,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, sessionmaker
 
 from .auth import require_same_origin, utc_now
-from .catalog import current_enrichment, media_path
+from .catalog import cover_albums, current_enrichment, media_path
 from .contracts import (
     CatalogError,
     CatalogModel,
@@ -27,7 +27,7 @@ from .contracts import (
     ReleaseMetadata,
     SubtitleCue,
 )
-from .cover import archive_cover, cover_file, embedded_cover
+from .cover import cover_file, embedded_cover, first_archive_cover
 from .models import Job, Song, Subtitles, UserUpload
 from .subtitles import SRT_MAX_BYTES, SubtitleError, parse_srt
 from .transcription import MAX_TRANSCRIPTION_MS, tinyasr_config
@@ -284,14 +284,15 @@ def uploads_router(
     def get_cover(uploadId: str, user_id: str = Depends(require_user)) -> Response:
         with sessions() as session:
             _, song = owned_upload(session, uploadId, user_id)
-            media_key, artist, album = song.media_key, song.artist, song.album
+            media_key, artist = song.media_key, song.artist
+            albums = cover_albums(song)
             saved = cover_file(media_root, song.id)
 
         path = media_path(media_root, media_key)
         image = (
             saved.read_bytes()
             if saved.is_file()
-            else (path and embedded_cover(path)) or archive_cover(artist, album)
+            else (path and embedded_cover(path)) or first_archive_cover(artist, albums)
         )
         if not image:
             raise HTTPException(404, "Cover unavailable")

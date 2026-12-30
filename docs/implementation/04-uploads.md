@@ -49,7 +49,7 @@ Let an uploader follow processing and fix recoverable problems with the same rec
 - Let the uploader sign in with Google before submitting a recording. Collect the recording and the sharing confirmation. Show processing and failure states.
 - Show when a recording is waiting in the queue and when the worker is processing it. Refresh the status while either state is active.
 - Ask for the title, artist, and optional album when the uploader checks the song details.
-- When asking for song details, show cover art to the owner. Use the art embedded in the file, then Cover Art Archive by artist and album. Show a placeholder when neither has a cover. Show published songs with cover art from the same sources. Save a found image with the media, hide it after withdrawal, and remove it on deletion.
+- When asking for song details, show cover art to the owner. Use the art embedded in the file, then Cover Art Archive by artist and album. If the album is empty or has no cover, search the archive by the title of the Discogs release. Show a placeholder when no source has a cover. Show published songs with cover art from the same sources. Save a found image with the media, hide it after withdrawal, and remove it on deletion.
 - List the owner's recordings with the same row as the catalog: cover, title, artist, and duration when known. Highlight the selected recording.
 - Restore the current upload after a reload on the same device. Let uploaders return to an earlier upload from their upload list.
 - Show the artist next to the title of the current recording.

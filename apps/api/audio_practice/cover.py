@@ -109,6 +109,14 @@ def archive_cover(artist: str, album: Optional[str]) -> Optional[bytes]:
     return None
 
 
+def first_archive_cover(artist: str, albums: list[Optional[str]]) -> Optional[bytes]:
+    for album in dict.fromkeys(albums):
+        if image := archive_cover(artist, album):
+            return image
+
+    return None
+
+
 def cover_file(media_root: Path, song_id: str) -> Path:
     return media_root / f"{song_id}.cover.jpg"
 
@@ -118,13 +126,13 @@ def saved_cover(
     song_id: str,
     media: Optional[Path],
     artist: str,
-    album: Optional[str],
+    albums: list[Optional[str]],
 ) -> Optional[bytes]:
     path = cover_file(media_root, song_id)
     if path.is_file():
         return path.read_bytes()
 
-    image = (media and embedded_cover(media)) or archive_cover(artist, album)
+    image = (media and embedded_cover(media)) or first_archive_cover(artist, albums)
     if image:
         partial = path.with_name(f"{path.name}.{uuid4().hex}")
         partial.write_bytes(image)

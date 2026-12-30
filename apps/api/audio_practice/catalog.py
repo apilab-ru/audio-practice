@@ -47,6 +47,11 @@ def current_enrichment(song: Song) -> Optional[ReleaseMetadata]:
     return enrichment if enrichment.expires_at > utc_now() else None
 
 
+def cover_albums(song: Song) -> list[Optional[str]]:
+    enrichment = current_enrichment(song)
+    return [song.album, enrichment.album if enrichment else None]
+
+
 def summarize(song: Song, labels: dict[str, GenreLabel]) -> SongSummary:
     return SongSummary(
         song_id=song.id,
@@ -139,10 +144,11 @@ def catalog_router(sessions: sessionmaker, media_root: Path) -> APIRouter:
             if song is None:
                 raise HTTPException(404, "Cover unavailable")
 
-            media_key, artist, album = song.media_key, song.artist, song.album
+            media_key, artist = song.media_key, song.artist
+            albums = cover_albums(song)
 
         media = media_path(media_root, media_key)
-        image = saved_cover(media_root, songId, media, artist, album)
+        image = saved_cover(media_root, songId, media, artist, albums)
         if not image:
             raise HTTPException(404, "Cover unavailable")
 
