@@ -11,23 +11,30 @@ Process a recording and its subtitles before the lesson becomes publicly availab
 - Use Google as the v1 sign-in provider. Verify the Google credential on the server and establish an app session.
 - Require a signed-in user for uploads. Link the song draft to their user record. Require ownership for private status, metadata correction, subtitle submission, and withdrawal.
 - Accept one audio file per upload in v1. Use the same upload and media contracts for future video support.
+- Accept MP3, WAV, AAC, M4A, FLAC, and Ogg audio up to 50 MiB. Accept SRT files up to 256 KiB.
 - Save the uploaded file to the persistent volume and record its processing status. Read title, artist, album, genre, and duration from the file when available.
 - Require the uploader to confirm permission to share the audio and subtitles publicly and for offline download.
 - Enrich online release metadata with authenticated Discogs Database Search. Search by track and artist. Use album when available. Inspect the release tracklist before attaching album, genre, style, or year.
 - Keep the Discogs release ID and source link when enrichment is available. Follow its freshness and storage terms. Use uploader-supplied metadata in offline lessons.
-- Search prepared catalog entries first when matching subtitles. Match title and artist, then album or version and duration. Use eligible external subtitle sources only when the intended sharing and offline use are permitted. Attach a clear match automatically.
+- Search prepared catalog entries first when matching subtitles. Match title and artist, then album or version and duration. Use LRCLIB matches as described below. Attach a clear match automatically.
+- Read the audio tags, look up release metadata, and look for timed subtitles during the same worker attempt. Keep the same upload ID when the owner corrects the metadata or submits SRT.
+- Use LRCLIB as the first external subtitle provider. Search its API by title, artist, and album when available. Allow a duration difference of up to 3 seconds and use the closest usable match. No approval list is required. Accept synchronized lyrics only when the returned recording metadata matches. Keep the SRT fallback available when LRCLIB cannot supply an eligible match.
 - If there is no clear match, accept corrected title and artist and optional album or version. Retry matching against the existing recording. If matching still fails, accept an SRT file.
+- Let the owner request a private TinyASR draft from the saved upload when matching fails. Run the configured English model locally on recordings up to 20 minutes. Reuse the upload job and keep the recording private until the owner submits reviewed SRT.
+- If TinyASR finds no usable words in the original mix, retry on a temporary voice-focused copy. Preserve the original audio and time offsets. Let the uploader review incomplete drafts.
 - Validate SRT syntax, cue order, and cue time bounds against the audio duration. Return cue numbers for validation errors when available.
-- Publish only when the recording, eligible subtitles, and sharing confirmation are in place. Keep pending and failed uploads out of public routes. Let the owner cancel a pending upload or withdraw a published song.
+- Publish only when the recording, eligible subtitles, and sharing confirmation are in place. Keep pending and failed uploads out of public routes. Let the owner cancel a pending upload or withdraw a published song. Let the owner permanently delete a withdrawn upload with its subtitles and audio file.
 
 ### Verification
 
 - Test a clear match, ambiguous metadata, successful matching after correction, and a valid SRT fallback.
+- Verify that an LRCLIB match publishes in the same worker attempt. Verify that a mismatched recording, invalid cue times, and an unavailable LRCLIB leave the upload private.
 - Test malformed and out-of-bounds SRT and check the returned cue numbers.
 - Test worker recovery after an interrupted claim. Verify that retries yield one publication and that a withdrawn upload cannot be published by a stale job.
 - Verify that a valid Google credential starts a session, an invalid credential is rejected, and a signed-out request cannot create an upload. Verify that signing out ends the app session.
 - Verify that a second user cannot read or modify the first user's upload. Verify that the first user can withdraw it after publication.
 - Cancel a pending upload and verify that it stays out of the public catalog.
+- Verify that only the owner can delete an upload, only after withdrawal, and that its audio file is removed.
 - Check search, song detail, and media routes before publication, after publication, and after withdrawal.
 
 ## 5B. Upload screens and catalog publication
@@ -39,9 +46,15 @@ Let an uploader follow processing and fix recoverable problems with the same rec
 ### Requirements
 
 - Let the uploader sign in with Google before submitting a recording. Collect the recording and the sharing confirmation. Show processing and failure states.
+- Show when a recording is waiting in the queue and when the worker is processing it. Refresh the status while either state is active.
+- Ask for the title, artist, and optional album when the uploader checks the song details.
+- When asking for song details, show cover art to the owner. Use the art embedded in the file, then Cover Art Archive by artist and album. Show a placeholder when neither has a cover. Show published songs with cover art from the same sources. Save a found image with the media, hide it after withdrawal, and remove it on deletion.
+- List the owner's recordings with the same row as the catalog: cover, title, artist, and duration when known. Highlight the selected recording.
+- Restore the current upload after a reload on the same device. Let uploaders return to an earlier upload from their upload list.
 - Prompt for metadata correction when requested by the API. Offer SRT if matching still fails. Show SRT errors and allow another submission.
+- When TinyASR is configured, offer draft generation. When the draft is ready, show its SRT in an editable text area with a submit button, and keep the download available. Keep the edited text after a validation error. Show draft errors and keep manual SRT upload available.
 - Show linked Discogs attribution where enriched metadata is displayed.
-- Give the uploader a cancel action while the upload is pending. Show the catalog entry and a withdrawal action after publication.
+- Give the uploader a cancel action while the upload is pending. Show the catalog entry and a withdrawal action after publication. For a withdrawn upload, offer permanent deletion with a confirmation and remove it from the upload list.
 
 Suggested SRT upload copy
 
@@ -59,3 +72,4 @@ The v1 upload flow has no timing preview and no separate local lyrics import.
 
 - Upload a recording, correct its metadata, submit an invalid SRT, and recover with a valid SRT without uploading the audio again.
 - Verify that a published entry can be opened from search and that withdrawing it removes public access.
+- Verify that the owner can generate a draft without publishing, edit it in the text area, and submit it. Verify that a validation error keeps the edits.

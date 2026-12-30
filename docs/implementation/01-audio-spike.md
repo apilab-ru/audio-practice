@@ -52,4 +52,6 @@ Desktop WebKit 27.2 passed the UI regression and decoded the same sample offline
 
 The project owner confirmed that the lab works on a physical Android phone. The phone model, timings, and playback leakage results were not reported. For this spike, proceed on the owner's assumption that the lab also works on iPhone. Physical iPhone verification remains open.
 
-The release decision for each practice mode remains open. Record the download budget, acceptable turnaround, and speaker and headphone results before approving either mode for release.
+The project owner specified headphones for phone practice checks. Record the speaker comparison separately to measure playback leakage and document unsupported configurations.
+
+The release decision for each practice mode remains open. Record the download budget, acceptable turnaround, and phone results before approving either mode for release.

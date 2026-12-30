@@ -19,6 +19,7 @@ The existing Angular `audio-record` app reads English song lines and Russian tra
 - A PWA can be tested for locked-screen listening with one continuous audio track. The web microphone and page lifecycle make locked-screen scoring unreliable. Active offline practice targets an open app.
 - Simultaneous playback and microphone capture can work, but audio from the phone speaker can reach the microphone. Headphones and device testing matter for karaoke scores. A transcript match is word feedback.
 - LRCLIB is a free source of timed lyric candidates. Its terms do not grant rights to every lyric it returns. Any public offline package needs permission for both the recording and subtitles. Discogs supplies release metadata and has attribution, storage, and freshness terms.
+- TinyASR is a candidate for drafting timed subtitles from uploaded audio. The English model at revision `7e3e169f9063fa15561e978c0a488ba9bf6d5f92` returned word timings for the six-second spoken demo in 0.39 seconds on the development Mac. It substituted one of twelve words. Singing over music still needs evaluation. The SRT fallback remains available for uploader-reviewed text.
 - Chromaprint or a recognition API could identify recordings later. It is outside the v1 metadata matching flow. Automatically aligning lyrics to a cover is also deferred.
 - Kokoro for English, Piper for Russian, and continuous spoken lesson audio were discussed as possible later listening features. The two agreed v1 exercises use song recordings.
 
