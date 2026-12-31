@@ -23,4 +23,4 @@ The existing Angular `audio-record` app reads English song lines and Russian tra
 - Chromaprint or a recognition API could identify recordings later. It is outside the v1 metadata matching flow. Automatically aligning lyrics to a cover is also deferred.
 - Kokoro for English, Piper for Russian, and continuous spoken lesson audio were discussed as possible later listening features. The two agreed v1 exercises use song recordings.
 
-See [the implementation plan](./IMPLEMENTATION_PLAN.md) for build order and acceptance checks.
+See [Functionality](./FUNCTIONALITY.md) for the current behavior.

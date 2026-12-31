@@ -1,14 +1,14 @@
 # Repository conventions
 
-The [implementation plan](IMPLEMENTATION_PLAN.md) owns release scope and build
-order. [AGENTS.md](../AGENTS.md) owns code and review rules.
+The [functionality document](FUNCTIONALITY.md) owns the app behavior.
+[AGENTS.md](../AGENTS.md) owns code and review rules.
 
 ## Workspace boundaries
 
 - `apps/web` holds the Vue application. Group code by feature, then by
   responsibility, for example `src/catalog/components/song-card/SongCard.vue`.
   Use `composables/` for reusable Vue state and `useSomething` for composable names.
-- The planned FastAPI app owns request validation with Pydantic, PostgreSQL
+- The FastAPI app owns request validation with Pydantic, PostgreSQL
   access, and upload processing. Keep credentials, database access, and server
   dependencies out of browser bundles.
 - Use the API's OpenAPI schema as the source for browser API types. Keep generated
@@ -21,12 +21,10 @@ order. [AGENTS.md](../AGENTS.md) owns code and review rules.
 
 ## Specifications
 
-Keep product requirements and verification in the relevant feature document
-as the app grows. Use short, active sentences and one instruction per sentence,
-following the ASD-STE100 style used in Filecab. Use **Purpose**, **Requirements**,
-and **Verification** headings in feature specs. Record assumptions as open until
-verified. Keep investigation notes in the conversation summary and resulting
-requirements in the implementation plan or feature specs.
+Keep the app behavior in [Functionality](FUNCTIONALITY.md). Describe only behavior
+that exists or that the same change adds. Keep the rule IDs stable. Use short,
+active sentences and one instruction per sentence, following the ASD-STE100 style
+used in Filecab. Keep investigation notes in the conversation summary.
 
 ## Formatting
 

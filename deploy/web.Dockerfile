@@ -11,7 +11,7 @@ RUN npm ci
 COPY tsconfig.base.json ./
 COPY apps/web apps/web
 
-# The Google client ID is public. It stays empty until Release 2.
+# The Google client ID is public. Without it, sign-in is unavailable.
 ARG VITE_GOOGLE_CLIENT_ID=
 
 # Error monitoring. The DSN is public. The token stays in this build stage and
@@ -29,7 +29,7 @@ FROM caddy:2-alpine
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/apps/web/dist /srv
 
-# The pinned speech model from docs/implementation/01-audio-spike.md.
+# The pinned speech model from docs/DEVELOPMENT.md.
 ARG MODEL_BASE=https://huggingface.co/wundr-ai/zipformer-small-librispeech-en-wasm/resolve/909bffc2f4de5447907a9fd25161dd1170324f1d
 ADD --chmod=644 --checksum=sha256:d51ae8e8b756ee5e53423ffada0c9702973f154f561aca7984fe0b12f4060178 \
     ${MODEL_BASE}/sherpa-onnx-asr.js /srv/spike-model/sherpa-onnx-asr.js

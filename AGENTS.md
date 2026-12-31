@@ -1,11 +1,11 @@
 # Working in Audio Practice
 
-Read [the implementation plan](docs/IMPLEMENTATION_PLAN.md) for current scope and
+Read [the functionality document](docs/FUNCTIONALITY.md) for current behavior and
 [the repository conventions](docs/CONVENTIONS.md) for code organization and checks.
 
-Update the affected requirements before changing user-visible behavior, a public API,
-a shared model, or a database schema. A refactor, bug fix, or regression test that
-preserves documented behavior can use the existing requirements.
+Update the affected rules in the functionality document before changing user-visible
+behavior, a public API, a shared model, or a database schema. A refactor, bug fix, or
+regression test that preserves documented behavior can use the existing rules.
 
 ## TypeScript
 
