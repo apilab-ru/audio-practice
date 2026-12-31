@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { AppIcon } from '../../../shared/components/app-icon';
 import { KaraokeLyrics } from '../../components/karaoke-lyrics';
 import { KaraokeResults } from '../../components/karaoke-results';
+import { SongPosition } from '../../components/song-position';
 import { useKaraoke, type KaraokePhase } from '../../composables/use-karaoke';
 
 const PRIMARY_LABELS: Record<KaraokePhase, string> = {
@@ -19,11 +20,15 @@ const route = useRoute();
 const router = useRouter();
 const songId = String(route.params.songId ?? '');
 const fromDownloadsPage = computed(() => route.query.returnTo === 'downloads');
-const backLink = computed(() =>
-  fromDownloadsPage.value
-    ? { name: 'downloads', query: { song: songId } }
-    : { name: 'song', params: { songId }, query: route.query },
-);
+const backLink = computed(() => {
+  if (fromDownloadsPage.value) return { name: 'downloads', query: { song: songId } };
+
+  if (route.query.returnTo === 'catalog') {
+    return { name: 'catalog', query: { ...route.query, returnTo: undefined } };
+  }
+
+  return { name: 'song', params: { songId }, query: route.query };
+});
 const page = ref<HTMLElement>();
 const player = ref<HTMLAudioElement>();
 const {
@@ -42,6 +47,7 @@ const {
   sing,
   pause,
   finish,
+  seek,
 } = useKaraoke(songId, player);
 
 const primaryEnabled = computed(
@@ -75,7 +81,7 @@ function handleKeydown(event: KeyboardEvent): void {
     return;
   }
 
-  if (target?.closest('input, textarea, select, button, a')) return;
+  if (target?.closest('input:not([type="range"]), textarea, select, button, a')) return;
 
   if (event.code === 'Space') {
     if (!primaryEnabled.value) return;
@@ -156,12 +162,13 @@ watch(phase, async (current): Promise<void> => {
           </button>
         </template>
 
-        <progress
+        <SongPosition
           v-if="phase !== 'ready' && phase !== 'result'"
-          aria-label="Song position"
-          :value="positionMs"
-          :max="lesson.durationMs"
-        ></progress>
+          :position-ms="positionMs"
+          :duration-ms="lesson.durationMs"
+          :disabled="!canFinish"
+          @seek="seek"
+        />
         <div class="karaoke-actions" role="group" aria-label="Karaoke controls">
           <button
             class="practice-button practice-button-primary"

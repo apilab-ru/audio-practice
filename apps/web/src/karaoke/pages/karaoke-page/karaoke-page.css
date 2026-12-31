@@ -67,27 +67,6 @@ body:has(.karaoke) {
   & p[role='alert'] {
     color: var(--practice-error);
   }
-
-  & progress {
-    width: 100%;
-    height: 0.25rem;
-    appearance: none;
-    border-radius: 99px;
-    overflow: hidden;
-    background: var(--practice-border);
-
-    &::-webkit-progress-bar {
-      background: var(--practice-border);
-    }
-
-    &::-webkit-progress-value {
-      background: var(--practice-accent);
-    }
-
-    &::-moz-progress-bar {
-      background: var(--practice-accent);
-    }
-  }
 }
 
 .karaoke-actions {

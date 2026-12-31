@@ -72,6 +72,17 @@
 .shadow-practice-progress-block {
   display: grid;
   gap: 0.5rem;
+
+  @media (min-width: 900px) {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+
+    & h2 {
+      flex: none;
+      white-space: nowrap;
+    }
+  }
 }
 
 .shadow-practice-progress {
@@ -91,6 +102,7 @@
 
   @media (min-width: 900px) {
     display: block;
+    flex: 1;
   }
 }
 
@@ -102,6 +114,10 @@
     justify-items: center;
     padding-block: 1.25rem 0.5rem;
     text-align: center;
+
+    .shadow-practice-panel-result & {
+      display: none;
+    }
   }
 }
 
@@ -112,7 +128,12 @@
 .shadow-practice-result {
   @media (min-width: 900px) {
     justify-items: center;
+    padding-top: 0.75rem;
     text-align: center;
+
+    & h2 {
+      display: none;
+    }
   }
 }
 

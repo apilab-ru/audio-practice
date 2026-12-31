@@ -31,6 +31,28 @@ describe('cue recorder', () => {
     expect(recorder.takeFinished(30_000).map(({ index }) => index)).toEqual([0, 1]);
   });
 
+  it('leaves out the lines that a jump skips or enters in the middle', () => {
+    const recorder = createCueRecorder([...cues, { startMs: 60_000, endMs: 62_000 }]);
+    recorder.receive(new Float32Array([1]), 1_500);
+    recorder.seek(20_000);
+    recorder.receive(new Float32Array([2]), 20_100);
+    recorder.receive(new Float32Array([3]), 60_500);
+
+    expect(recorder.isOpen(1)).toBe(false);
+    expect(recorder.takeFinished(Infinity)).toEqual([{ index: 2, samples: new Float32Array([3]) }]);
+  });
+
+  it('records a line again after a jump back', () => {
+    const recorder = createCueRecorder(cues);
+    recorder.receive(new Float32Array([1]), 1_500);
+    recorder.takeFinished(3_800);
+    recorder.seek(1_000);
+    recorder.receive(new Float32Array([2]), 1_500);
+
+    expect(recorder.isOpen(0)).toBe(true);
+    expect(recorder.takeFinished(3_800)).toEqual([{ index: 0, samples: new Float32Array([2]) }]);
+  });
+
   it('returns lines without audio so that they count as missed', () => {
     const recorder = createCueRecorder(cues);
 

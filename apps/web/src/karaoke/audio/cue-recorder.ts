@@ -22,6 +22,10 @@ export interface CueRecorder {
   copy: (index: number) => Samples | undefined;
   /** Remove and return the cues whose windows ended before a playback position. */
   takeFinished: (positionMs: number) => CueAudio[];
+  /** Continue from another position. Record only the cues that start after it. */
+  seek: (positionMs: number) => void;
+  /** Report whether a cue is still being recorded. */
+  isOpen: (index: number) => boolean;
 }
 
 /** Cut continuous microphone audio into one window for each cue. Cues are in playback order. */
@@ -61,5 +65,13 @@ export function createCueRecorder(cues: CueTimes[]): CueRecorder {
 
       return finished;
     },
+    seek: (positionMs): void => {
+      const next = cues.findIndex(({ startMs }) => startMs >= positionMs);
+      firstOpen = next < 0 ? windows.length : next;
+      windows.forEach((window) => {
+        window.blocks = [];
+      });
+    },
+    isOpen: (index): boolean => index >= firstOpen && index < windows.length,
   };
 }

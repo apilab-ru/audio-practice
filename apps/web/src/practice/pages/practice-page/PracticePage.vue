@@ -24,9 +24,15 @@ const songId = String(route.params.songId ?? '');
 const requestedCueId = route.query.cue ? String(route.query.cue) : undefined;
 const fromDownloadsPage = computed(() => route.query.returnTo === 'downloads');
 const songLink = computed(() => ({ name: 'song', params: { songId }, query: route.query }));
-const backLink = computed(() =>
-  fromDownloadsPage.value ? { name: 'downloads', query: { song: songId } } : songLink.value,
-);
+const backLink = computed(() => {
+  if (fromDownloadsPage.value) return { name: 'downloads', query: { song: songId } };
+
+  if (route.query.returnTo === 'catalog') {
+    return { name: 'catalog', query: { ...route.query, returnTo: undefined, cue: undefined } };
+  }
+
+  return songLink.value;
+});
 const player = ref<HTMLAudioElement>();
 const actions = ref<HTMLElement>();
 const {
@@ -146,7 +152,11 @@ watch(phase, async (): Promise<void> => {
       <audio ref="player" :src="audioUrl" preload="auto"></audio>
 
       <div class="shadow-practice-card">
-        <section class="practice-panel shadow-practice-panel" aria-labelledby="phrase-heading">
+        <section
+          class="practice-panel shadow-practice-panel"
+          :class="{ 'shadow-practice-panel-result': latestAttempt && phase === 'result' }"
+          aria-labelledby="phrase-heading"
+        >
           <div class="shadow-practice-progress-block">
             <h2 id="phrase-heading">Phrase {{ cueIndex + 1 }} of {{ cues.length }}</h2>
             <div class="shadow-practice-progress" aria-hidden="true">

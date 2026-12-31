@@ -14,6 +14,8 @@ import { keepScreenAwake } from './keep-screen-awake';
 const FOLLOW_INTERVAL_MS = 100;
 const LIVE_INTERVAL_MS = 500;
 const LIVE_DECODE_LIMIT_MS = 1_000;
+// A player that reaches its end starts again from the beginning.
+const SEEK_END_GAP_MS = 500;
 
 export type KaraokePhase = 'ready' | 'opening' | 'singing' | 'paused' | 'checking' | 'result';
 
@@ -36,6 +38,8 @@ interface Karaoke {
   sing: () => Promise<void>;
   pause: (reason?: string) => void;
   finish: () => Promise<void>;
+  /** Move the song to a position while it plays or is paused. */
+  seek: (positionMs: number) => void;
 }
 
 /** Play a saved song, listen to the learner and match the words of each line. */
@@ -71,6 +75,7 @@ export function useKaraoke(songId: string, player: Ref<HTMLAudioElement | undefi
   let liveBusy = false;
   let liveStartedAt = 0;
   let slowIndex = -1;
+  let singingIndex = -1;
   let timer: number | undefined;
   let allowSleep: (() => void) | undefined;
   let disposed = false;
@@ -112,6 +117,7 @@ export function useKaraoke(songId: string, player: Ref<HTMLAudioElement | undefi
     recorder = createCueRecorder(cues.value);
     checks = [];
     slowIndex = -1;
+    singingIndex = -1;
     words.value = {};
     checked.value = new Set();
     unchecked.value = new Set();
@@ -144,8 +150,9 @@ export function useKaraoke(songId: string, player: Ref<HTMLAudioElement | undefi
 
       words.value[index] = matchWords(cues.value[index].text, text);
       checked.value.add(index);
+      unchecked.value.delete(index);
     } catch {
-      if (!signal.aborted) unchecked.value.add(index);
+      if (!signal.aborted && !checked.value.has(index)) unchecked.value.add(index);
     } finally {
       pendingChecks--;
     }
@@ -190,14 +197,34 @@ export function useKaraoke(songId: string, player: Ref<HTMLAudioElement | undefi
     }
   }
 
+  /** Show a playback position and the line that belongs to it. */
+  function showPosition(position: number): void {
+    const next = cues.value.findIndex(({ startMs }) => startMs > position);
+    positionMs.value = position;
+    activeIndex.value = (next < 0 ? cues.value.length : next) - 1;
+  }
+
+  /** Drop the earlier result of a line when the learner starts to sing it again. */
+  function restartLine(index: number): void {
+    if (!recorder.isOpen(index)) return;
+
+    delete words.value[index];
+    checked.value.delete(index);
+    unchecked.value.delete(index);
+  }
+
   /** Follow the playback position with the lyrics and the word checks. */
   function follow(): void {
     if (!player.value || phase.value !== 'singing') return;
 
     const position = player.value.currentTime * 1000;
-    const next = cues.value.findIndex(({ startMs }) => startMs > position);
-    positionMs.value = position;
-    activeIndex.value = (next < 0 ? cues.value.length : next) - 1;
+    showPosition(position);
+
+    if (activeIndex.value !== singingIndex) {
+      singingIndex = activeIndex.value;
+      restartLine(singingIndex);
+    }
+
     checkFinishedLines(position);
     void followWords();
   }
@@ -286,6 +313,22 @@ export function useKaraoke(songId: string, player: Ref<HTMLAudioElement | undefi
     }
   }
 
+  /** Check the lines that have ended, then continue from another position. */
+  function seek(target: number): void {
+    const source = player.value;
+
+    if (!source || !lesson.value) return;
+
+    if (phase.value !== 'singing' && phase.value !== 'paused') return;
+
+    checkFinishedLines(source.currentTime * 1000 + TAIL_MS);
+    const position = Math.max(0, Math.min(target, lesson.value.durationMs - SEEK_END_GAP_MS));
+    recorder.seek(position);
+    source.currentTime = position / 1000;
+    singingIndex = -1;
+    showPosition(position);
+  }
+
   /** Pause when the page is hidden, because phones stop the microphone there. */
   function pauseWhenHidden(): void {
     if (document.visibilityState === 'hidden') {
@@ -324,5 +367,6 @@ export function useKaraoke(songId: string, player: Ref<HTMLAudioElement | undefi
     sing,
     pause,
     finish,
+    seek,
   };
 }

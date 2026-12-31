@@ -40,6 +40,7 @@ function showCurrentCue(): void {
             query: {
               ...route.query,
               ...(route.name === 'downloads' ? { returnTo: 'downloads' } : {}),
+              ...(route.name === 'catalog' ? { returnTo: 'catalog', song: songId } : {}),
               cue: cue.id,
             },
           }"
