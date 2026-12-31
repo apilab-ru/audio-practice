@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { AppIcon } from '../../../shared/components/app-icon';
 import { AppNavigation } from '../../../shared/components/app-navigation';
+import { LoadingSkeleton } from '../../../shared/components/loading-skeleton';
 import { SpokenPhrase } from '../../components/spoken-phrase';
 import { WordResults } from '../../components/word-results';
 import { useShadowPractice, type PracticePhase } from '../../composables/use-shadow-practice';
@@ -142,7 +143,12 @@ watch(phase, async (): Promise<void> => {
       </div>
     </header>
 
-    <p v-if="lessonState === 'loading'" class="practice-panel" role="status">Opening lesson…</p>
+    <LoadingSkeleton
+      v-if="lessonState === 'loading'"
+      class="practice-panel"
+      layout="panel"
+      label="Opening lesson…"
+    />
     <div v-else-if="lessonState === 'missing'" class="practice-panel shadow-practice-panel">
       <p>Download this lesson before you practice.</p>
       <RouterLink class="practice-button" :to="songLink">Open song details</RouterLink>
@@ -168,9 +174,11 @@ watch(phase, async (): Promise<void> => {
             <p class="shadow-practice-status" role="status">{{ STATUS[phase] }}</p>
             <p v-if="problem" role="alert">{{ problem }}</p>
 
-            <p v-if="recognizerState === 'loading'" class="shadow-practice-loading">
-              Getting speech recognition ready…
-            </p>
+            <LoadingSkeleton
+              v-if="recognizerState === 'loading'"
+              layout="line"
+              label="Getting speech recognition ready…"
+            />
             <template v-else-if="recognizerState === 'failed'">
               <p role="alert">Speech recognition could not be loaded. Check your connection.</p>
               <button class="practice-button" type="button" @click="prepareRecognizer">

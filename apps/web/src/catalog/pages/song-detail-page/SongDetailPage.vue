@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { isCatalogPreviewEnabled } from '../../../shared/api/catalog-config';
 import { AppIcon } from '../../../shared/components/app-icon';
+import { LoadingSkeleton } from '../../../shared/components/loading-skeleton';
 import { getCatalogSong, type ApiSongDetail } from '../../api/catalog-client';
 import {
   findRunningSave,
@@ -260,7 +261,12 @@ async function updateOfflineRecording(
         :current-cue-id="currentCueId"
       />
     </template>
-    <p v-else-if="status === 'loading'" class="practice-panel" role="status">Loading song…</p>
+    <LoadingSkeleton
+      v-else-if="status === 'loading'"
+      class="song-detail-skeleton"
+      layout="song"
+      label="Loading song…"
+    />
     <div v-else-if="status === 'failed'" class="practice-panel">
       <p role="alert">Could not load this song.</p>
       <button class="practice-button" type="button" @click="attempt++">Retry</button>

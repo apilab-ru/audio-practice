@@ -52,6 +52,11 @@ Deliver Shadow and Repeat before adding more upload features. Deploy early becau
 - **Release 1 lessons.** The three demo lessons have two phrases each. Choose at least one longer lesson with permitted audio and subtitles.
 - **Fallback model.** Choose a smaller model to test if the pinned model fails on the iPhone.
 
+## Loading states
+
+- Use content-shaped skeletons while screens, covers, and practice resources load. Keep loading announcements accessible and preserve progress messages for user actions.
+- Use consistent spacing between song rows in Catalog, Downloads, and Uploads.
+
 ## Implementation references
 
 - [Main interfaces and storage](implementation/CONTRACTS.md)

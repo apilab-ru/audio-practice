@@ -121,10 +121,6 @@
   }
 }
 
-.shadow-practice-loading {
-  color: var(--practice-muted);
-}
-
 .shadow-practice-result {
   @media (min-width: 900px) {
     justify-items: center;

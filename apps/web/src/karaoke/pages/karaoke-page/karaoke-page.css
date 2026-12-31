@@ -49,6 +49,10 @@ body:has(.karaoke) {
   gap: 0.75rem;
 }
 
+.karaoke-loading {
+  justify-self: center;
+}
+
 .karaoke-controls {
   position: sticky;
   bottom: 0;

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
+import { LoadingSkeleton } from '../../../shared/components/loading-skeleton';
 import { getSubtitleDraft, subtitleDraftUrl } from '../../api/uploads-client';
 
 const props = defineProps<{ uploadId: string; busy: boolean }>();
@@ -36,7 +37,12 @@ onMounted((): void => {
 </script>
 
 <template>
-  <p v-if="loading">Loading subtitle draft…</p>
+  <LoadingSkeleton
+    v-if="loading"
+    class="subtitle-draft-skeleton"
+    layout="editor"
+    label="Loading subtitle draft…"
+  />
   <template v-else-if="error">
     <p class="upload-error" role="alert">{{ error }}</p>
     <button class="practice-button" type="button" @click="loadDraft">Load draft again</button>

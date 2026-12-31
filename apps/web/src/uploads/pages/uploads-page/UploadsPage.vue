@@ -7,6 +7,7 @@ import { SongRow } from '../../../catalog/components/song-row';
 import { formatSongDuration } from '../../../catalog/models/catalog-song';
 import { AppIcon } from '../../../shared/components/app-icon';
 import { AppNavigation } from '../../../shared/components/app-navigation';
+import { LoadingSkeleton } from '../../../shared/components/loading-skeleton';
 import { uploadCoverUrl, type UploadDetail } from '../../api/uploads-client';
 import { GoogleSignIn } from '../../components/google-sign-in';
 import { SubtitleDraftEditor } from '../../components/subtitle-draft-editor';
@@ -19,6 +20,7 @@ const {
   selectUpload,
   busy,
   connecting,
+  loadingRecordings,
   error,
   canWithdraw,
   restore,
@@ -139,7 +141,9 @@ function uploadSrt(event: SubmitEvent): void {
 
     <div class="uploads-main-column">
       <p v-if="error" class="upload-error" role="alert">{{ error }}</p>
-      <p v-if="connecting" role="status">Checking sign-in…</p>
+      <section v-if="connecting" class="practice-panel uploads-panel">
+        <LoadingSkeleton class="uploads-panel-skeleton" layout="panel" label="Checking sign-in…" />
+      </section>
       <section v-else-if="!user" class="practice-panel uploads-panel">
         <h2>Sign in to upload</h2>
         <GoogleSignIn @credential="login" />
@@ -223,6 +227,7 @@ function uploadSrt(event: SubmitEvent): void {
           </div>
 
           <template v-if="upload.status === 'queued' || upload.status === 'processing'">
+            <LoadingSkeleton layout="line" />
             <p v-if="upload.subtitleDraftStatus === 'requested'" role="status">
               {{
                 upload.status === 'queued' ? 'Subtitle draft queued…' : 'Generating subtitle draft…'
@@ -366,13 +371,19 @@ function uploadSrt(event: SubmitEvent): void {
     </div>
 
     <section
-      v-if="user && uploads.length"
+      v-if="user && (loadingRecordings || uploads.length)"
       class="uploads-recordings"
       aria-labelledby="uploads-recordings-heading"
     >
       <h2 id="uploads-recordings-heading">Your recordings</h2>
       <div class="practice-panel uploads-recordings-panel">
-        <ul class="catalog-song-list uploads-list">
+        <LoadingSkeleton
+          v-if="loadingRecordings"
+          class="uploads-list"
+          layout="list"
+          label="Loading recordings…"
+        />
+        <ul v-else class="catalog-song-list uploads-list">
           <li v-for="item in uploads" :key="item.uploadId">
             <SongRow
               :song="uploadRow(item)"

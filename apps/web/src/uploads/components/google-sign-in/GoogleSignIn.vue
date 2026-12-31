@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
+import { LoadingSkeleton } from '../../../shared/components/loading-skeleton';
 
 interface GoogleIdentity {
   initialize(config: {
@@ -76,7 +77,7 @@ function loadGoogleButton(): void {
 
 <template>
   <div ref="target"></div>
-  <p v-if="status === 'loading'" role="status">Loading Google sign-in…</p>
+  <LoadingSkeleton v-if="status === 'loading'" layout="button" label="Loading Google sign-in…" />
   <p v-else-if="status === 'unconfigured'">Google sign-in is unavailable on this site.</p>
   <template v-else-if="status === 'failed'">
     <p role="alert">Google sign-in could not load.</p>

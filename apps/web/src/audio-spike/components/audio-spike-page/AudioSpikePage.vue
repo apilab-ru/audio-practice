@@ -7,6 +7,7 @@ import {
   type MicrophoneCapture,
 } from '../../../speech/microphone';
 import { createSpeechRecognizer } from '../../../speech/speech-recognizer';
+import { LoadingSkeleton } from '../../../shared/components/loading-skeleton';
 
 type ModelState = 'idle' | 'loading' | 'ready';
 type Phase = 'idle' | 'preview' | 'recording' | 'decoding';
@@ -367,7 +368,8 @@ onUnmounted((): void => {
           Enable microphone
         </button>
       </div>
-      <p v-if="modelBytes">Runtime and model download · {{ megabytes(modelBytes) }} MB</p>
+      <LoadingSkeleton v-if="modelState === 'loading'" layout="line" label="Preparing model…" />
+      <p v-else-if="modelBytes">Runtime and model download · {{ megabytes(modelBytes) }} MB</p>
       <p v-if="heapBytes">Peak observed WASM heap capacity · {{ megabytes(heapBytes) }} MB</p>
       <p v-if="modelState === 'ready' && micReady && cueReady">
         Model and microphone ready. Keep this page open for the airplane-mode test.
@@ -399,7 +401,7 @@ onUnmounted((): void => {
         <button v-if="phase === 'recording'" type="button" @click="finishSample">End sample</button>
       </div>
       <p v-if="phase === 'recording'" role="status">Recording…</p>
-      <p v-if="phase === 'decoding'" role="status">Recognizing locally…</p>
+      <LoadingSkeleton v-if="phase === 'decoding'" layout="line" label="Recognizing locally…" />
       <p v-if="error" role="alert">{{ error }}</p>
     </section>
 

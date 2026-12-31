@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { AppIcon } from '../../../shared/components/app-icon';
+import { LoadingSkeleton } from '../../../shared/components/loading-skeleton';
 import { KaraokeLyrics } from '../../components/karaoke-lyrics';
 import { KaraokeResults } from '../../components/karaoke-results';
 import { SongPosition } from '../../components/song-position';
@@ -126,7 +127,12 @@ watch(phase, async (current): Promise<void> => {
       </div>
     </header>
 
-    <p v-if="lessonState === 'loading'" class="practice-panel" role="status">Opening song…</p>
+    <LoadingSkeleton
+      v-if="lessonState === 'loading'"
+      class="practice-panel"
+      layout="lyrics"
+      label="Opening song…"
+    />
     <div v-else-if="lessonState === 'missing'" class="practice-panel karaoke-missing">
       <p>Download this song before you sing.</p>
       <RouterLink class="practice-button" :to="backLink">Open song details</RouterLink>
@@ -154,7 +160,12 @@ watch(phase, async (current): Promise<void> => {
         <p v-if="phase === 'ready'">
           Use headphones. Without them the microphone also hears the singer.
         </p>
-        <p v-if="recognizerState === 'loading'" role="status">Getting speech recognition ready…</p>
+        <LoadingSkeleton
+          v-if="recognizerState === 'loading'"
+          class="karaoke-loading"
+          layout="line"
+          label="Getting speech recognition ready…"
+        />
         <template v-else-if="recognizerState === 'failed'">
           <p role="alert">Speech recognition could not be loaded. Check your connection.</p>
           <button class="practice-button" type="button" @click="prepareRecognizer">

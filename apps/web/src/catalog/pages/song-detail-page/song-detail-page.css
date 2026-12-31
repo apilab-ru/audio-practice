@@ -36,9 +36,13 @@
   }
 }
 
-.song-detail-identity {
+.song-detail-identity,
+.song-detail-skeleton {
   --cover-size: 5.875rem;
   --cover-radius: 0.85rem;
+}
+
+.song-detail-identity {
   gap: 0.8rem;
 
   & h2 {

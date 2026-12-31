@@ -112,6 +112,10 @@
   }
 }
 
+.uploads-panel-skeleton {
+  width: 100%;
+}
+
 .upload-identity {
   display: flex;
   gap: 0.95rem;

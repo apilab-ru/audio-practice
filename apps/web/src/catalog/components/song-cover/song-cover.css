@@ -10,6 +10,7 @@
   border-radius: var(--cover-radius, 0.75rem);
 
   & img {
+    grid-area: 1 / 1;
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -52,4 +53,15 @@
       #332a51 55%
     );
   }
+}
+
+.song-cover-skeleton {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.song-cover-image-pending {
+  visibility: hidden;
 }

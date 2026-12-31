@@ -8,6 +8,7 @@
   --practice-accent: #147158;
   --practice-tint: #e2f2e9;
   --practice-error: #9a3412;
+  --song-row-gap: 0.25rem;
 }
 
 body:has(.practice-page) {

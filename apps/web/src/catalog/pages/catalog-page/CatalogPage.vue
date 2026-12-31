@@ -13,6 +13,7 @@ import { useLessonPosition } from '../../../practice/composables/use-lesson-posi
 import { isCatalogPreviewEnabled } from '../../../shared/api/catalog-config';
 import { AppIcon } from '../../../shared/components/app-icon';
 import { AppNavigation } from '../../../shared/components/app-navigation';
+import { LoadingSkeleton } from '../../../shared/components/loading-skeleton';
 import { getCatalogSong, type ApiSongDetail } from '../../api/catalog-client';
 import { ReleaseInformation } from '../../components/release-information';
 import { SongCover } from '../../components/song-cover';
@@ -37,6 +38,7 @@ const selectedSong = computed(() => {
 const selectedSongId = computed(() => selectedSong.value?.id ?? '');
 const currentCueId = useLessonPosition(selectedSongId);
 const detail = ref<ApiSongDetail>();
+const detailLoading = ref(false);
 const saved = ref<SavedLesson>();
 const downloadBusy = ref(false);
 const downloadError = ref('');
@@ -48,6 +50,7 @@ if (!catalogPreviewEnabled) {
       detail.value = undefined;
       saved.value = undefined;
       downloadError.value = '';
+      detailLoading.value = Boolean(id);
 
       if (!id) return;
 
@@ -70,6 +73,8 @@ if (!catalogPreviewEnabled) {
         if (!request.signal.aborted) detail.value = result;
       } catch {
         // Ignore background detail failures in the master-detail preview.
+      } finally {
+        if (!request.signal.aborted) detailLoading.value = false;
       }
     },
     { immediate: true },
@@ -201,7 +206,7 @@ function applyFilters(event: Event): void {
             {{ visibleSongs.length }} {{ visibleSongs.length === 1 ? 'song' : 'songs' }}
           </span>
         </div>
-        <p v-if="loading" class="practice-panel" role="status">Loading songs…</p>
+        <LoadingSkeleton v-if="loading" class="catalog-list" layout="list" label="Loading songs…" />
         <div v-else-if="failed" class="practice-panel catalog-empty">
           <p role="alert">The catalog is unavailable.</p>
           <button class="practice-button" type="button" @click="retry">Retry</button>
@@ -224,7 +229,10 @@ function applyFilters(event: Event): void {
       </section>
     </div>
 
-    <section v-if="selectedSong" class="catalog-detail" aria-label="Selected song">
+    <div v-if="loading && !selectedSong" class="catalog-detail">
+      <LoadingSkeleton class="catalog-detail-cover" layout="song" />
+    </div>
+    <section v-else-if="selectedSong" class="catalog-detail" aria-label="Selected song">
       <div class="catalog-detail-identity">
         <SongCover
           class="catalog-detail-cover"
@@ -233,9 +241,7 @@ function applyFilters(event: Event): void {
         />
         <div class="catalog-detail-copy">
           <h2>{{ selectedSong.title }}</h2>
-          <p>
-            {{ selectedSong.artist }} · {{ formatSongDuration(selectedSong.durationMs) }}
-          </p>
+          <p>{{ selectedSong.artist }} · {{ formatSongDuration(selectedSong.durationMs) }}</p>
           <ul class="catalog-detail-tags" aria-label="Lesson information">
             <li v-if="detail?.cues.length || saved?.lesson.cues.length">
               <AppIcon name="captions" />
@@ -289,12 +295,18 @@ function applyFilters(event: Event): void {
         </button>
       </div>
 
+      <LoadingSkeleton
+        v-else-if="detailLoading && !saved"
+        layout="button"
+        label="Loading song details…"
+      />
       <OfflineRecording
         v-else-if="!catalogPreviewEnabled"
         :saved="saved"
         :busy="downloadBusy"
         :error="downloadError"
-        @download="downloadRecording"
+        :downloadable="true"
+        @save="downloadRecording"
         @remove="removeRecording"
       />
 

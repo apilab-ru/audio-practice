@@ -7,6 +7,7 @@ import { formatSongDuration } from '../../../catalog/models/catalog-song';
 import { LessonSubtitles } from '../../../practice/components/lesson-subtitles';
 import { AppIcon } from '../../../shared/components/app-icon';
 import { AppNavigation } from '../../../shared/components/app-navigation';
+import { LoadingSkeleton } from '../../../shared/components/loading-skeleton';
 import { listSavedLessons, removeSavedLesson, saveLesson } from '../../api/offline-library';
 import { fromSavedLesson, type SavedLesson } from '../../models/offline-lesson';
 
@@ -84,7 +85,12 @@ onMounted((): void => {
   <main class="practice-page downloads-page">
     <div class="downloads-sidebar">
       <h1>Downloads</h1>
-      <p v-if="status === 'loading'" role="status">Checking downloads…</p>
+      <LoadingSkeleton
+        v-if="status === 'loading'"
+        class="downloads-list"
+        layout="list"
+        label="Checking downloads…"
+      />
       <div v-else-if="status === 'failed'" class="practice-panel downloads-empty">
         <p role="alert">Could not open offline storage.</p>
         <button class="practice-button" type="button" @click="loadDownloads">Retry</button>
@@ -112,7 +118,10 @@ onMounted((): void => {
       </div>
     </div>
 
-    <section v-if="selectedLesson" class="downloads-detail" aria-label="Selected download">
+    <div v-if="status === 'loading'" class="downloads-detail">
+      <LoadingSkeleton class="downloads-detail-cover" layout="song" />
+    </div>
+    <section v-else-if="selectedLesson" class="downloads-detail" aria-label="Selected download">
       <div class="downloads-detail-identity">
         <SongCover
           class="downloads-detail-cover"
