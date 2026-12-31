@@ -31,6 +31,7 @@ from .discogs import discogs_release, normalized
 from .lrclib import load_lrclib_subtitles
 from .models import Genre, Job, Song, Subtitles, UserUpload
 from .monitoring import start_monitoring
+from .recording_details import RecordingDetails, recording_details
 from .subtitle_provider import (
     DURATION_TOLERANCE_MS,
     RecordingMetadata,
@@ -222,16 +223,20 @@ def catalog_match(session: Session, recording: RecordingMetadata) -> list[Subtit
 
 
 def apply_recording(
-    session: Session, song: Song, job: Job, recording: Recording
+    session: Session,
+    song: Song,
+    job: Job,
+    recording: Recording,
+    details: RecordingMetadata,
 ) -> None:
     song.duration_ms = recording.duration_ms
     song.media_content_type = recording.content_type
     if job.metadata_corrected:
         return
 
-    song.title = recording.tags.get("title") or song.title
-    song.artist = recording.tags.get("artist") or song.artist
-    song.album = recording.tags.get("album") or song.album
+    song.title = details.title
+    song.artist = details.artist
+    song.album = details.album
     genre = normalized(recording.tags.get("genre"))
     if genre:
         song.genres_keys = [
@@ -293,6 +298,22 @@ def process_subtitle_draft(
         job.lease_expires_at = None
 
 
+def find_cues(
+    sessions: sessionmaker, song_id: str, lookup: RecordingMetadata
+) -> list[SubtitleCue]:
+    with sessions() as session:
+        stored = session.scalar(
+            select(Subtitles.text).where(Subtitles.song_id == song_id)
+        )
+        cues = (
+            [SubtitleCue.model_validate(cue) for cue in stored]
+            if stored
+            else catalog_match(session, lookup)
+        )
+
+    return cues or load_lrclib_subtitles(lookup)
+
+
 def process_claim(sessions: sessionmaker, media_root: Path, claim: Claim) -> None:
     with sessions() as session:
         song = session.get(Song, claim.song_id)
@@ -312,33 +333,34 @@ def process_claim(sessions: sessionmaker, media_root: Path, claim: Claim) -> Non
         raise InvalidRecording("The stored recording is unavailable.")
 
     recording = inspect_audio(path)
-    if not corrected:
-        title = recording.tags.get("title") or title
-        artist = recording.tags.get("artist") or artist
-        album = recording.tags.get("album") or album
-
-    enrichment = discogs_release(
-        os.environ.get("DISCOGS_TOKEN", ""), title, artist, album
+    # Until the owner corrects the details, the title holds the file name.
+    readings = (
+        [RecordingDetails(title, artist, album)]
+        if corrected
+        else recording_details(title, recording.tags)
     )
-    lookup = RecordingMetadata(
-        title=title,
-        artist=artist,
-        album=album,
-        version_label=version_label,
-        duration_ms=recording.duration_ms,
-    )
-    with sessions() as session:
-        stored = session.scalar(
-            select(Subtitles.text).where(Subtitles.song_id == claim.song_id)
+    lookups = [
+        RecordingMetadata(
+            title=reading.title,
+            artist=reading.artist,
+            album=reading.album,
+            version_label=version_label,
+            duration_ms=recording.duration_ms,
         )
-        cues = (
-            [SubtitleCue.model_validate(cue) for cue in stored]
-            if stored
-            else catalog_match(session, lookup)
+        for reading in readings
+    ]
+    for lookup in lookups:
+        enrichment = discogs_release(
+            os.environ.get("DISCOGS_TOKEN", ""),
+            lookup.title,
+            lookup.artist,
+            lookup.album,
         )
-
-    if not cues:
-        cues = load_lrclib_subtitles(lookup)
+        cues = find_cues(sessions, claim.song_id, lookup)
+        if enrichment or cues:
+            break
+    else:
+        lookup = lookups[0]
 
     with sessions.begin() as session:
         job = active_job(session, claim)
@@ -349,7 +371,7 @@ def process_claim(sessions: sessionmaker, media_root: Path, claim: Claim) -> Non
         if song.withdrawn_at or not song.sharing_confirmed_at:
             return
 
-        apply_recording(session, song, job, recording)
+        apply_recording(session, song, job, recording, lookup)
         if enrichment:
             song.release_metadata = enrichment.model_dump(mode="json", by_alias=True)
 

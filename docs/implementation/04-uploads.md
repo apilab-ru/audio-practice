@@ -13,6 +13,8 @@ Process a recording and its subtitles before the lesson becomes publicly availab
 - Accept one audio file per upload in v1. Use the same upload and media contracts for future video support.
 - Accept MP3, WAV, AAC, M4A, FLAC, and Ogg audio up to 50 MiB. Accept SRT files up to 256 KiB.
 - Save the uploaded file to the persistent volume and record its processing status. Read title, artist, album, genre, and duration from the file when available.
+- If the title or artist tag is missing, read the missing details from the file name. Treat underscores as spaces. Remove a download site name in brackets from the end. Split the name at dashes with spaces around them. Keep the tags that are present.
+- Read the file name as artist, title, and optional album first. If the artist name repeats, use the repetition to find the end of the title. If the order is not clear, also try the title before the artist. Use the first order that a subtitle or Discogs match confirms. If no match confirms an order, show the first reading for correction.
 - Require the uploader to confirm permission to share the audio and subtitles publicly and for offline download.
 - Enrich online release metadata with authenticated Discogs Database Search. Search by track and artist. Use album when available. Inspect the release tracklist before attaching album, genre, style, or year. Accept a Discogs artist credit with its numeric disambiguation suffix when the base name matches the uploader’s artist. If no release matches the album, search again without it, because file tags often hold an informal album name.
 - Search Discogs again after each metadata correction. Drop the release information found for the earlier details. Keep the new release information while the upload waits for subtitles.
@@ -28,6 +30,7 @@ Process a recording and its subtitles before the lesson becomes publicly availab
 
 ### Verification
 
+- Verify that an untagged file publishes when its file name gives the matching title and artist in either order. Verify that an unconfirmed reading waits for correction.
 - Test a clear match, ambiguous metadata, successful matching after correction, and a valid SRT fallback.
 - Verify that an LRCLIB match publishes in the same worker attempt. Verify that a mismatched recording, invalid cue times, and an unavailable LRCLIB leave the upload private.
 - Verify that an incorrect album still allows an eligible subtitle match. Verify that the correct album breaks a tie between usable matches.

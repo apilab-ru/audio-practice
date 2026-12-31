@@ -34,12 +34,12 @@ def sign_in(client, credential="owner"):
     return client.post("/auth/google", json={"credential": credential}, headers=ORIGIN)
 
 
-def upload(client):
+def upload(client, filename="my-recording.mp3"):
     recording = (DEMO_MANIFEST.parent / "morning-train.mp3").read_bytes()
     return client.post(
         "/uploads",
         headers=ORIGIN,
-        files={"file": ("my-recording.mp3", recording, "audio/mpeg")},
+        files={"file": (filename, recording, "audio/mpeg")},
         data={"sharing_confirmed": "true"},
     )
 
@@ -150,6 +150,37 @@ def test_match_publish_and_owner_withdraw(catalog, auth_config, monkeypatch):
     with sessions() as session:
         assert session.get(Song, song_id) is None
         assert session.get(Job, upload_id) is None
+
+
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "Audio_Practice_-_Morning_Train_(mp3.pm).mp3",
+        "Morning_Train_-_Audio_Practice_(mp3.pm).mp3",
+    ],
+)
+def test_untagged_file_name_supplies_details_in_either_order(
+    catalog, auth_config, filename
+):
+    client, engine, media_root, _ = catalog
+    sign_in(client)
+    upload_id = upload(client, filename).json()["uploadId"]
+    assert run_once(sessionmaker(engine), media_root)
+    current = upload_status(client, upload_id)
+    assert current["status"] == "published"
+    assert current["metadata"]["title"] == "Morning Train"
+    assert current["metadata"]["artist"] == "Audio Practice"
+
+
+def test_unconfirmed_file_name_details_wait_for_correction(catalog, auth_config):
+    client, engine, media_root, _ = catalog
+    sign_in(client)
+    upload_id = upload(client, "Someone_-_New_Song_(mp3.pm).mp3").json()["uploadId"]
+    assert run_once(sessionmaker(engine), media_root)
+    current = upload_status(client, upload_id)
+    assert current["status"] == "needs_metadata"
+    assert current["metadata"]["title"] == "New Song"
+    assert current["metadata"]["artist"] == "Someone"
 
 
 def test_srt_errors_and_recovery(catalog, auth_config):
