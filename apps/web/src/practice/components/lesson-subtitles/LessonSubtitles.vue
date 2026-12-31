@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import type { OfflineLesson } from '../../../offline/models/offline-lesson';
 import { AppIcon } from '../../../shared/components/app-icon';
@@ -7,21 +7,13 @@ import { AppIcon } from '../../../shared/components/app-icon';
 const props = defineProps<{ songId: string; cues: OfflineLesson['cues']; currentCueId?: string }>();
 
 const route = useRoute();
-const details = ref<HTMLDetailsElement>();
 const currentNumber = computed(
   () => props.cues.findIndex(({ id }) => id === props.currentCueId) + 1,
 );
-
-/** Bring the phrase where the learner stopped into view when the list opens. */
-function showCurrentCue(): void {
-  if (!details.value?.open) return;
-
-  details.value.querySelector('[aria-current]')?.scrollIntoView({ block: 'center' });
-}
 </script>
 
 <template>
-  <details ref="details" class="practice-panel lesson-subtitles" @toggle="showCurrentCue">
+  <details class="practice-panel lesson-subtitles">
     <summary>
       <span>
         <span class="lesson-subtitles-title">Subtitles</span>

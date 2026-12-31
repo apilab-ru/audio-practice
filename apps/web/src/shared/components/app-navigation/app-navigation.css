@@ -3,6 +3,7 @@
   inset-inline: 0;
   bottom: 0;
   z-index: 10;
+  view-transition-name: app-navigation;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   width: min(100%, var(--practice-page-width));
