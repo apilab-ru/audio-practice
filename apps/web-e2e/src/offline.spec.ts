@@ -56,6 +56,14 @@ test('prepares both practice modes before the first offline session', async ({ c
   const server = createServer(async (request, response): Promise<void> => {
     const path = new URL(request.url ?? '/', 'http://localhost').pathname;
 
+    if (path === '/speech-recognizer.js') {
+      response
+        .writeHead(200, { 'Content-Type': 'text/javascript' })
+        .end("self.onmessage = () => self.postMessage({ type: 'ready', bytes: 1 });");
+
+      return;
+    }
+
     if (Object.hasOwn(speechModelFiles, path)) {
       requestedModelFiles.push(path);
       await modelMayFinish;

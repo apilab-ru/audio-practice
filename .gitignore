@@ -61,3 +61,5 @@ __pycache__/
 
 # Private spike inputs and locally downloaded recognition assets
 /apps/web/public/spike-model/
+
+/apps/web/public/tinyasr-model/*.gz

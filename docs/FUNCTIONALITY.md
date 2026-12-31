@@ -40,7 +40,7 @@ The code owns the exact interfaces. FastAPI generates the OpenAPI schema, and
 
 ## 4. Offline lessons
 
-**OFF-01.** When the app opens online, a service worker stores the app shell and the speech model in the background. All lessons and both modes share one model.
+**OFF-01.** When the app opens online, a service worker stores the app shell and the speech model in the background. All lessons and both modes share the TinyASR model.
 
 **OFF-02.** A download stores the complete recording, the subtitles, and the song details. The lesson shows **Ready offline** only after these files, the app shell, and the speech model are stored. The cover is optional. The app asks the browser to keep this storage.
 
@@ -188,13 +188,13 @@ The code owns the exact interfaces. FastAPI generates the OpenAPI schema, and
 
 **SUB-03.** The owner can submit an SRT file. The cues must have increasing numbers and start times and must be within the recording. An error names the cue when possible and leaves the upload open for another file.
 
-**SUB-04.** When TinyASR is configured, the owner can request a subtitle draft for a recording up to 20 minutes long. If TinyASR finds no words, it tries again on a copy with clearer voice.
+**SUB-04.** The owner can generate a subtitle draft for a recording up to 20 minutes long. The browser retrieves the recording through an owner-only route and runs Zipformer Small on the device. If the browser cannot decode the recording or the model finds no words, the app asks the owner to upload an SRT file.
 
-**SUB-05.** The draft is private. The owner can edit it on the page or download it. The song is published only after the owner submits the subtitles. The page keeps the edited text after a validation error.
+**SUB-05.** The browser saves the generated draft to the owner’s upload. The draft is private. The owner can edit it on the page or download it. The song is published only after the owner submits the subtitles. The page keeps the edited text after a validation error.
 
 ## 11. Privacy and monitoring
 
-**PRIV-01.** Speech recognition runs on the device. Attempts and progress stay in the browser.
+**PRIV-01.** Practice and subtitle draft recognition run on the device. Attempts and progress stay in the browser.
 
 **PRIV-02.** The server keeps the Google account ID of a user and no name or email address. The session cookie is not available to scripts, and the server stores only a digest of its token.
 

@@ -1,11 +1,12 @@
-import { computed, onMounted, ref, watch, type ComputedRef, type Ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch, type ComputedRef, type Ref } from 'vue';
 import {
   createUpload,
   deleteUpload,
   getCurrentUser,
+  getDraftAudio,
   getUpload,
   listUploads,
-  requestSubtitleDraft,
+  saveSubtitleDraft,
   signInWithGoogle,
   signOut,
   submitSubtitles,
@@ -15,6 +16,7 @@ import {
   type UploadDetail,
   type UploadMetadata,
 } from '../api/uploads-client';
+import { generateSubtitleDraft } from '../speech/generate-subtitle-draft';
 import { rememberUpload, savePublishedUploads } from '../storage/device-saves';
 
 interface UploadWorkflow {
@@ -34,6 +36,7 @@ interface UploadWorkflow {
   correct: (metadata: UploadMetadata) => Promise<void>;
   submitSrt: (data: FormData) => Promise<void>;
   generateDraft: () => Promise<void>;
+  generatingDraft: Ref<boolean>;
   withdraw: () => Promise<void>;
   remove: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -46,6 +49,10 @@ export function useUploadWorkflow(): UploadWorkflow {
   const uploadId = ref<string>();
   const upload = ref<UploadDetail>();
   const uploads = ref<UploadDetail[]>([]);
+  const generatingDraft = ref(false);
+  let draftRequest: AbortController | undefined;
+  onBeforeUnmount((): void => draftRequest?.abort());
+
   const busy = ref(false);
   const connecting = ref(true);
   const loadingRecordings = ref(false);
@@ -208,9 +215,25 @@ export function useUploadWorkflow(): UploadWorkflow {
       perform(async (): Promise<void> => {
         if (uploadId.value) upload.value = await submitSubtitles(uploadId.value, data);
       }),
+    generatingDraft,
     generateDraft: (): Promise<void> =>
       perform(async (): Promise<void> => {
-        if (uploadId.value) upload.value = await requestSubtitleDraft(uploadId.value);
+        const current = upload.value;
+
+        if (!current?.durationMs || current.subtitleDraftStatus !== 'available') return;
+
+        const request = new AbortController();
+        draftRequest = request;
+        generatingDraft.value = true;
+
+        try {
+          const audio = await getDraftAudio(current.uploadId, request.signal);
+          const text = await generateSubtitleDraft(audio, current.durationMs, request.signal);
+          upload.value = await saveSubtitleDraft(current.uploadId, text, request.signal);
+        } finally {
+          generatingDraft.value = false;
+          draftRequest = undefined;
+        }
       }),
     withdraw: (): Promise<void> =>
       perform(async (): Promise<void> => {

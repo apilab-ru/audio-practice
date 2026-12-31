@@ -30,6 +30,7 @@ const {
   correct,
   submitSrt,
   generateDraft,
+  generatingDraft,
   withdraw,
   remove,
   refresh,
@@ -237,12 +238,7 @@ function uploadSrt(event: SubmitEvent): void {
 
           <template v-if="upload.status === 'queued' || upload.status === 'processing'">
             <LoadingSkeleton layout="line" />
-            <p v-if="upload.subtitleDraftStatus === 'requested'" role="status">
-              {{
-                upload.status === 'queued' ? 'Subtitle draft queued…' : 'Generating subtitle draft…'
-              }}
-            </p>
-            <p v-else role="status">
+            <p role="status">
               {{
                 upload.status === 'queued'
                   ? 'Waiting in the processing queue…'
@@ -297,8 +293,9 @@ function uploadSrt(event: SubmitEvent): void {
               Edit song details
             </button>
             <p v-if="upload.error" class="upload-error" role="alert">{{ upload.error }}</p>
+            <p v-if="generatingDraft" role="status">Generating subtitle draft on this device…</p>
             <button
-              v-if="upload.subtitleDraftStatus === 'available'"
+              v-else-if="upload.subtitleDraftStatus === 'available'"
               class="practice-button"
               type="button"
               :disabled="busy"

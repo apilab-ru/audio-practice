@@ -1,86 +1,144 @@
-/* global OfflineRecognizer */
-const assets = [
-  'sherpa-onnx-asr.js',
-  'sherpa-onnx-wasm-main-asr-small.js',
-  'sherpa-onnx-wasm-main-asr-small.data',
-  'sherpa-onnx-wasm-main-asr-small.wasm',
-];
+const assets = ['tinyasr.wasm', 'en-es-it-pt.tzf.gz', 'silero_vad.onnx.gz'];
+const sampleRateHz = 16000;
+const errorBytes = 512;
+const decoder = new TextDecoder();
+let runtime;
+let model;
 
-let recognizer;
+/** Read a NUL-terminated string from the model's memory. */
+function readString(pointer) {
+  const memory = new Uint8Array(runtime.memory.buffer);
 
-/** Load the pinned model and instantiate the runtime with the same bytes that we measure. */
-async function prepare(baseUrl) {
-  const bytes = await Promise.all(
-    assets.map(async (file) => {
-      const response = await fetch(new URL(file, baseUrl));
-
-      // A development server can answer a missing file with the app page.
-      if (!response.ok || response.headers.get('content-type')?.startsWith('text/html')) {
-        throw new Error(`Could not load ${file} (${response.status}).`);
-      }
-
-      return response.arrayBuffer();
-    }),
-  );
-  const [api, runtime, data, wasmBinary] = bytes;
-
-  await new Promise((resolve, reject) => {
-    self.Module = {
-      wasmBinary,
-      getPreloadedPackage: () => data,
-      onRuntimeInitialized: resolve,
-      onAbort: (reason) => reject(new Error(String(reason))),
-    };
-    const scripts = [api, runtime].map((buffer) =>
-      URL.createObjectURL(new Blob([buffer], { type: 'text/javascript' })),
-    );
-
-    try {
-      importScripts(...scripts);
-    } finally {
-      scripts.forEach((url) => URL.revokeObjectURL(url));
-    }
-  });
-
-  recognizer = new OfflineRecognizer(
-    {
-      modelConfig: {
-        transducer: {
-          encoder: '/transducer-encoder.onnx',
-          decoder: '/transducer-decoder.onnx',
-          joiner: '/transducer-joiner.onnx',
-        },
-        tokens: '/tokens.txt',
-        numThreads: 1,
-        provider: 'cpu',
-      },
-      decodingMethod: 'greedy_search',
-    },
-    self.Module,
-  );
-
-  if (!recognizer.handle) {
-    throw new Error('The recognition model could not be initialized.');
-  }
-
-  self.postMessage({ type: 'ready', bytes: bytes.reduce((sum, file) => sum + file.byteLength, 0) });
+  return decoder.decode(memory.subarray(pointer, memory.indexOf(0, pointer)));
 }
 
-/** Decode one mic sample and free its WASM stream after collecting the result. */
-function decode(sampleRate, samples) {
-  const stream = recognizer.createStream();
+/** Copy bytes into the runtime and release them after the call. */
+function withBytes(bytes, run) {
+  const pointer = runtime.tinyasr_alloc(bytes.byteLength);
+  new Uint8Array(runtime.memory.buffer, pointer, bytes.byteLength).set(bytes);
 
   try {
-    stream.acceptWaveform(sampleRate, samples);
-    recognizer.decode(stream);
-    const { text } = recognizer.getResult(stream);
+    return run(pointer, bytes.byteLength);
+  } finally {
+    runtime.tinyasr_dealloc(pointer, bytes.byteLength);
+  }
+}
+
+/** Fetch a model asset and unpack it if gzip-compressed. */
+async function loadAsset(file, baseUrl) {
+  const response = await fetch(new URL(file, baseUrl));
+
+  if (
+    !response.ok ||
+    !response.body ||
+    response.headers.get('content-type')?.startsWith('text/html')
+  ) {
+    throw new Error(`Could not load ${file} (${response.status}).`);
+  }
+
+  const compressed = await response.arrayBuffer();
+  let bytes = compressed;
+
+  if (file.endsWith('.gz')) {
+    const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
+    bytes = await new Response(stream).arrayBuffer();
+  }
+
+  return { bytes: new Uint8Array(bytes), downloadSize: compressed.byteLength };
+}
+
+/** Initialize the single-threaded TinyASR runtime and its speech detector. */
+async function prepare(baseUrl) {
+  const [wasm, weights, vad] = await Promise.all(assets.map((file) => loadAsset(file, baseUrl)));
+  const { instance } = await WebAssembly.instantiate(wasm.bytes, {
+    env: { now: () => performance.now() / 1000 },
+  });
+  runtime = instance.exports;
+  const error = new Uint8Array(errorBytes);
+  model = withBytes(error, (err, length) => {
+    const handle = withBytes(weights.bytes, (weightsPtr, weightsSize) =>
+      withBytes(vad.bytes, (vadPtr, vadSize) =>
+        runtime.tinyasr_load(weightsPtr, weightsSize, vadPtr, vadSize, err, length),
+      ),
+    );
+
+    if (!handle) throw new Error(readString(err) || 'Could not load TinyASR.');
+
+    return handle;
+  });
+  self.postMessage({
+    type: 'ready',
+    bytes: wasm.downloadSize + weights.downloadSize + vad.downloadSize,
+  });
+}
+
+/** Average input samples into the 16 kHz frames expected by TinyASR. */
+function resample(samples, sourceRate) {
+  if (sourceRate === sampleRateHz) return samples;
+
+  const ratio = sourceRate / sampleRateHz;
+  const result = new Float32Array(Math.floor((samples.length * sampleRateHz) / sourceRate));
+
+  for (let index = 0; index < result.length; index += 1) {
+    const start = index * ratio;
+    const end = Math.min(samples.length, (index + 1) * ratio);
+    let sum = 0;
+
+    for (let input = Math.floor(start); input < end; input += 1) {
+      const weight = Math.min(end, input + 1) - Math.max(start, input);
+      sum += samples[input] * weight;
+    }
+
+    result[index] = sum / ratio;
+  }
+
+  return result;
+}
+
+/** Decode a complete phrase with a fresh English file session. */
+function decode(sampleRate, samples) {
+  const pcm = resample(samples, sampleRate);
+  const language = new TextEncoder().encode('en\0');
+  const file = withBytes(new Uint8Array(errorBytes), (err, length) => {
+    const handle = withBytes(language, (pointer) =>
+      runtime.tinyasr_file_new(model, pointer, 1, err, length),
+    );
+
+    if (!handle) throw new Error(readString(err) || 'Could not start TinyASR.');
+
+    return handle;
+  });
+
+  try {
+    const words = [];
+    const drain = () => {
+      for (
+        let pointer = runtime.tinyasr_file_next(file);
+        pointer;
+        pointer = runtime.tinyasr_file_next(file)
+      ) {
+        words.push(...JSON.parse(readString(pointer)));
+      }
+    };
+    const chunkSamples = 5 * sampleRateHz;
+
+    for (let offset = 0; offset < pcm.length; offset += chunkSamples) {
+      const chunk = pcm.subarray(offset, offset + chunkSamples);
+      const bytes = new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength);
+      withBytes(bytes, (pointer) => runtime.tinyasr_file_push(file, pointer, chunk.length));
+      drain();
+    }
+
+    runtime.tinyasr_file_finish(file);
+    drain();
+    const text = words.map((word, index) => (index && !word.join ? ' ' : '') + word.text).join('');
     self.postMessage({
       type: 'result',
       text: text.trim(),
-      heapBytes: self.Module.HEAPU8?.byteLength,
+      heapBytes: runtime.memory.buffer.byteLength,
     });
   } finally {
-    stream.free();
+    runtime.tinyasr_file_free(file);
   }
 }
 

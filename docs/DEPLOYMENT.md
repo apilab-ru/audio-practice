@@ -24,7 +24,7 @@ Then build and start the services.
 docker compose -f deploy/compose.yaml up -d --build
 ```
 
-The build downloads the speech model and verifies its checksums. Migrations run
+The build downloads the speech models and verifies their checksums. Migrations run
 before the API and worker start. Caddy gets the HTTPS certificate.
 
 ## Error monitoring

@@ -413,7 +413,7 @@ def test_correcting_details_searches_discogs_again(catalog, auth_config, monkeyp
 
 
 def test_subtitle_draft_stays_private_until_the_owner_submits_srt(
-    catalog, auth_config, monkeypatch
+    catalog, auth_config
 ):
     from audio_practice import worker
 
@@ -424,32 +424,28 @@ def test_subtitle_draft_stays_private_until_the_owner_submits_srt(
     worker.run_once(sessions, media_root)
     assert correct(client, upload_id, "Private subtitle draft").status_code == 200
     worker.run_once(sessions, media_root)
-    assert upload_status(client, upload_id)["subtitleDraftStatus"] == "unavailable"
-
-    monkeypatch.setenv("TINYASR_COMMAND", "tinyasr")
-    monkeypatch.setenv("TINYASR_MODEL", "model.tzf.gz")
-    monkeypatch.setenv("TINYASR_VAD", "vad.onnx.gz")
     draft = "1\n00:00:00,200 --> 00:00:02,000\nThe morning train is waiting.\n"
-
-    def transcribe(path, duration_ms):
-        assert path.is_file()
-        assert duration_ms >= 2000
-        return draft
-
-    monkeypatch.setattr(worker, "generate_subtitle_draft", transcribe)
     draft_path = f"/uploads/{upload_id}/subtitle-draft"
+    audio_path = f"/uploads/{upload_id}/draft-audio"
+    files = {"file": ("draft.srt", draft.encode())}
     assert upload_status(client, upload_id)["subtitleDraftStatus"] == "available"
     with TestClient(client.app, base_url="https://testserver") as other:
         sign_in(other, "other")
-        assert other.post(draft_path, headers=ORIGIN).status_code == 404
+        assert other.get(audio_path).status_code == 404
+        assert other.put(draft_path, headers=ORIGIN, files=files).status_code == 404
         assert other.get(draft_path).status_code == 404
 
-    response = client.post(draft_path, headers=ORIGIN)
-    assert response.status_code == 202
-    assert response.json()["subtitleDraftStatus"] == "requested"
+    audio = client.get(audio_path)
+    assert audio.status_code == 200
+    assert audio.content
+    assert audio.headers["cache-control"] == "no-store"
     assert client.get(draft_path).status_code == 404
-    assert worker.run_once(sessions, media_root)
-    assert upload_status(client, upload_id)["subtitleDraftStatus"] == "ready"
+
+    response = client.put(draft_path, headers=ORIGIN, files=files)
+    assert response.status_code == 200
+    assert response.json()["subtitleDraftStatus"] == "ready"
+    assert response.json()["status"] == "needs_subtitles"
+    assert not worker.run_once(sessions, media_root)
 
     download = client.get(draft_path)
     assert download.text == draft

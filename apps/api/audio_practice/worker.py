@@ -13,7 +13,6 @@ import sentry_sdk
 from sqlalchemy import (
     DateTime,
     and_,
-    case,
     cast,
     create_engine,
     null,
@@ -38,8 +37,6 @@ from .subtitle_provider import (
     matching_album,
     matching_recording,
 )
-from .subtitles import SubtitleError
-from .transcription import generate_subtitle_draft
 from .uploads import store_subtitles
 
 LOGGER = logging.getLogger(__name__)
@@ -129,14 +126,13 @@ def claim_next_job(sessions: sessionmaker) -> Optional[Claim]:
         session.execute(
             update(Job)
             .where(
+                Job.kind == "audio_upload",
                 Job.status == "processing",
                 Job.lease_expires_at <= now,
                 Job.attempt_count >= MAX_ATTEMPTS,
             )
             .values(
-                status=case(
-                    (Job.kind == "subtitle_draft", "needs_subtitles"), else_="failed"
-                ),
+                status="failed",
                 kind="audio_upload",
                 claim_token=None,
                 lease_expires_at=None,
@@ -146,7 +142,7 @@ def claim_next_job(sessions: sessionmaker) -> Optional[Claim]:
         job = session.scalar(
             select(Job)
             .where(
-                Job.kind.in_(("audio_upload", "subtitle_draft")),
+                Job.kind == "audio_upload",
                 Job.attempt_count < MAX_ATTEMPTS,
                 or_(
                     and_(Job.status == "queued", Job.available_at <= now),
@@ -258,44 +254,11 @@ def retry_or_fail(sessions: sessionmaker, claim: Claim, error: Exception) -> Non
             job.status = "failed"
             job.last_error = str(error)
         elif job.attempt_count >= MAX_ATTEMPTS:
-            if job.kind == "subtitle_draft":
-                job.kind = "audio_upload"
-                job.status = "needs_subtitles"
-                job.last_error = "TinyASR could not complete the subtitle draft."
-            else:
-                job.status = "failed"
-                job.last_error = "The recording could not be processed."
+            job.status = "failed"
+            job.last_error = "The recording could not be processed."
         else:
             job.status = "queued"
             job.available_at = utc_now() + timedelta(seconds=5 * job.attempt_count)
-
-
-def process_subtitle_draft(
-    sessions: sessionmaker,
-    claim: Claim,
-    path: Optional[Path],
-    duration_ms: Optional[int],
-) -> None:
-    draft = error = None
-    if path is None or duration_ms is None:
-        error = "The stored recording is unavailable."
-    else:
-        try:
-            draft = generate_subtitle_draft(path, duration_ms)
-        except SubtitleError as problem:
-            error = str(problem)
-
-    with sessions.begin() as session:
-        job = active_job(session, claim)
-        if job is None:
-            return
-
-        job.kind = "audio_upload"
-        job.status = "needs_subtitles"
-        job.subtitle_draft = draft
-        job.last_error = error
-        job.claim_token = None
-        job.lease_expires_at = None
 
 
 def find_cues(
@@ -319,15 +282,9 @@ def process_claim(sessions: sessionmaker, media_root: Path, claim: Claim) -> Non
         song = session.get(Song, claim.song_id)
         job = session.get(Job, claim.job_id)
         path = media_path(media_root, song.media_key)
-        draft_requested = job.kind == "subtitle_draft"
-        duration_ms = song.duration_ms
         corrected = job.metadata_corrected
         title, artist, album = song.title, song.artist, song.album
         version_label = song.version_label
-
-    if draft_requested:
-        process_subtitle_draft(sessions, claim, path, duration_ms)
-        return
 
     if not path:
         raise InvalidRecording("The stored recording is unavailable.")

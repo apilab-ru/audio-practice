@@ -17,18 +17,9 @@ from sqlalchemy.schema import CreateSchema, DropSchema
 
 
 # Nx loads the local .env file, so tests start without optional providers.
-PROVIDER_SETTINGS = (
-    "DISCOGS_TOKEN",
-    "TINYASR_COMMAND",
-    "TINYASR_MODEL",
-    "TINYASR_VAD",
-)
-
-
 @pytest.fixture(autouse=True)
 def without_local_providers(monkeypatch):
-    for name in PROVIDER_SETTINGS:
-        monkeypatch.delenv(name, raising=False)
+    monkeypatch.delenv("DISCOGS_TOKEN", raising=False)
 
 
 @pytest.fixture

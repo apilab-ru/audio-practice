@@ -193,6 +193,23 @@ export interface paths {
         patch: operations["correctUploadMetadata"];
         trace?: never;
     };
+    "/uploads/{uploadId}/draft-audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Draft Audio */
+        get: operations["getUploadDraftAudio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/uploads/{uploadId}/subtitle-draft": {
         parameters: {
             query?: never;
@@ -202,9 +219,9 @@ export interface paths {
         };
         /** Download Subtitle Draft */
         get: operations["downloadSubtitleDraft"];
-        put?: never;
-        /** Request Subtitle Draft */
-        post: operations["requestSubtitleDraft"];
+        /** Save Subtitle Draft */
+        put: operations["saveSubtitleDraft"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -258,6 +275,14 @@ export interface components {
             file: string;
             /** Sharing Confirmed */
             sharing_confirmed: boolean;
+        };
+        /** Body_saveSubtitleDraft */
+        Body_saveSubtitleDraft: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
         };
         /** Body_submitUploadSubtitles */
         Body_submitUploadSubtitles: {
@@ -416,7 +441,7 @@ export interface components {
              * Subtitledraftstatus
              * @enum {string}
              */
-            subtitleDraftStatus: "unavailable" | "available" | "requested" | "ready";
+            subtitleDraftStatus: "unavailable" | "available" | "ready";
             metadata: components["schemas"]["DraftMetadata"];
             /** Error */
             error: string | null;
@@ -973,6 +998,55 @@ export interface operations {
             };
         };
     };
+    getUploadDraftAudio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uploadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     downloadSubtitleDraft: {
         parameters: {
             query?: never;
@@ -1022,7 +1096,7 @@ export interface operations {
             };
         };
     };
-    requestSubtitleDraft: {
+    saveSubtitleDraft: {
         parameters: {
             query?: never;
             header?: never;
@@ -1031,15 +1105,28 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_saveSubtitleDraft"];
+            };
+        };
         responses: {
             /** @description Successful Response */
-            202: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["UploadDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubtitleFailure"];
                 };
             };
             /** @description Unauthorized */

@@ -59,12 +59,23 @@ to choose the recording volume. The local default is `tmp/media`.
 To run the Vue-only preview, set `VITE_CATALOG_PREVIEW=true` before starting or
 building the web app.
 
-### Speech model
+### Speech models
 
-Practice needs the sherpa-onnx browser bundle with the English Zipformer Small
-model, about 40 MB. Fetch the pinned
+Practice uses [TinyASR](https://github.com/dkaraush/tinyasr) in a Web Worker.
+The repository includes the WebAssembly runtime. Fetch the pinned TinyASR
+weights and Silero voice activity detector into the same directory.
+
+```sh
+tinyasr_base='https://huggingface.co/thoratsr7/TinyASR/resolve/7e3e169f9063fa15561e978c0a488ba9bf6d5f92/models'
+for file in en-es-it-pt.tzf.gz silero_vad.onnx.gz; do
+  curl --fail --location --retry 2 "$tinyasr_base/$file" -o "apps/web/public/tinyasr-model/$file" || break
+done
+```
+
+Subtitle drafts use the sherpa-onnx browser bundle with the English Zipformer
+Small model, about 40 MB. Fetch the pinned
 [revision](https://huggingface.co/wundr-ai/zipformer-small-librispeech-en-wasm/tree/909bffc2f4de5447907a9fd25161dd1170324f1d)
-once from the repository root. Git ignores the files.
+once from the repository root. Git ignores downloaded model files.
 
 ```sh
 mkdir -p apps/web/public/spike-model
@@ -74,7 +85,7 @@ for file in sherpa-onnx-asr.js sherpa-onnx-wasm-main-asr-small.js sherpa-onnx-wa
 done
 ```
 
-Open `/#/lab` to test the model and the microphone with your own recording and
+Open `/#/lab` to test TinyASR and the microphone with your own recording and
 LRC file.
 
 ### Offline lessons
@@ -148,33 +159,11 @@ duration differs by at most 3 seconds. LRCLIB does not grant rights to the lyric
 returns. [LRCLIB API documentation](https://lrclib.net/docs) and
 [terms of use](https://lrclib.net/terms)
 
-### TinyASR subtitle drafts
+### Subtitle drafts
 
-TinyASR can generate a private English SRT draft for an upload that is waiting
-for subtitles. The uploads page shows the draft in a text area, where the
-uploader can correct and submit it. Publication starts after the uploader
-submits it.
-The worker runs TinyASR offline against the saved audio.
-
-Install the TinyASR CLI in a separate Python environment with Python 3.12 or
-later. Download the pinned English model and voice activity detector from
-[the TinyASR model repository](https://huggingface.co/thoratsr7/TinyASR/tree/7e3e169f9063fa15561e978c0a488ba9bf6d5f92).
-
-```sh
-python3 -m venv tmp/tinyasr/venv
-tmp/tinyasr/venv/bin/pip install --only-binary=:all: tinyasr==0.2.0
-revision=7e3e169f9063fa15561e978c0a488ba9bf6d5f92
-for file in en-es-it-pt.tzf.gz silero_vad.onnx.gz; do
-  curl -fLsS "https://huggingface.co/thoratsr7/TinyASR/resolve/$revision/models/$file" -o "tmp/tinyasr/$file" || break
-done
-```
-
-Set these paths in `.env` for both the API and the worker. Restart both
-processes and apply the latest Alembic migration before using draft
-generation.
-
-```dotenv
-TINYASR_COMMAND=tmp/tinyasr/venv/bin/tinyasr
-TINYASR_MODEL=tmp/tinyasr/en-es-it-pt.tzf.gz
-TINYASR_VAD=tmp/tinyasr/silero_vad.onnx.gz
-```
+After an upload reaches **Needs subtitles**, select **Generate subtitle draft**
+for a recording of up to 20 minutes. The browser retrieves the private recording
+and uses Zipformer Small to generate timed text. It saves the draft with the
+upload so the owner can edit or download it. Submit the reviewed SRT to
+publish the recording. Apply the latest Alembic migration to return pending
+drafts from earlier versions to the upload editor.

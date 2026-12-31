@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { workspaceRoot } from '@nx/devkit';
+import { join } from 'node:path';
 
 // The service worker would send requests past the mocked API.
 test.use({ serviceWorkers: 'block' });
@@ -215,7 +217,13 @@ test('shows when a recording waits in the queue and when processing starts', asy
 });
 
 test('generates a private SRT draft, then submits the edited text', async ({ page }) => {
-  let current = { ...draft, status: 'needs_subtitles', subtitleDraftStatus: 'available' };
+  let current = {
+    ...draft,
+    durationMs: 2000,
+    status: 'needs_subtitles',
+    subtitleDraftStatus: 'available',
+  };
+  const generated = '1\n00:00:00,000 --> 00:00:01,200\nDraft line.\n';
   await page.addInitScript((): void => {
     localStorage.setItem('audio-practice:upload:example-user', 'example');
   });
@@ -225,25 +233,42 @@ test('generates a private SRT draft, then submits the edited text', async ({ pag
   );
   await page.route('**/api/uploads', (route): Promise<void> => route.fulfill({ json: [current] }));
   await page.route(`**${uploadPath}`, (route): Promise<void> => route.fulfill({ json: current }));
+  await page.route(
+    `**${uploadPath}/draft-audio`,
+    (route): Promise<void> =>
+      route.fulfill({
+        path: join(workspaceRoot, 'apps/api/demo/morning-train.mp3'),
+        contentType: 'audio/mpeg',
+      }),
+  );
+  await page.route(
+    '**/zipformer-recognizer.js',
+    (route): Promise<void> =>
+      route.fulfill({
+        contentType: 'text/javascript',
+        body: `self.onmessage = ({ data }) => self.postMessage(data.type === 'prepare'
+        ? { type: 'ready', bytes: 1 }
+        : { type: 'result', text: 'Draft line.', tokens: [' Draft', ' line.'], timestamps: [0, 0.8] });`,
+      }),
+  );
   await page.route(`**${uploadPath}/subtitle-draft`, async (route): Promise<void> => {
     if (route.request().method() === 'GET') {
       await route.fulfill({
         contentType: 'application/x-subrip',
-        body: '1\n00:00:00,000 --> 00:00:02,000\nDraft line.\n',
+        body: generated,
       });
 
       return;
     }
 
-    current = { ...current, status: 'queued', subtitleDraftStatus: 'requested' };
-    await route.fulfill({ status: 202, json: current });
+    expect(route.request().method()).toBe('PUT');
+    expect(route.request().postData()).toContain(generated);
+    current = { ...current, subtitleDraftStatus: 'ready' };
+    await route.fulfill({ json: current });
   });
 
   await page.goto('/#/uploads');
   await page.getByRole('button', { name: 'Generate subtitle draft' }).click();
-  await expect(page.getByRole('status')).toHaveText('Subtitle draft queued…');
-
-  current = { ...current, status: 'needs_subtitles', subtitleDraftStatus: 'ready' };
   const link = page.getByRole('link', { name: 'Download draft SRT' });
   await expect(link).toHaveAttribute('href', `${uploadPath}/subtitle-draft`);
   await expect(link).toHaveAttribute('download', 'subtitle-draft.srt');

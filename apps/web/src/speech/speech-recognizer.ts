@@ -3,12 +3,14 @@ const DECODE_TIMEOUT_MS = 30_000;
 
 type WorkerReply =
   | { type: 'ready'; bytes: number }
-  | { type: 'result'; text: string; heapBytes?: number }
+  | ({ type: 'result' } & RecognizedPhrase)
   | { type: 'error'; message: string };
 
 export interface RecognizedPhrase {
   text: string;
   heapBytes?: number;
+  tokens?: string[];
+  timestamps?: number[];
 }
 
 export type RecognizeSpeech = (
@@ -24,7 +26,9 @@ export interface SpeechRecognizer {
 }
 
 /** Recognize English phrases in a Web Worker. A failed worker is replaced on the next call. */
-export function createSpeechRecognizer(): SpeechRecognizer {
+export function createSpeechRecognizer(
+  model: 'tinyasr' | 'zipformer' = 'tinyasr',
+): SpeechRecognizer {
   let worker: Worker | undefined;
   let ready: Promise<number> | undefined;
   let rejectPending: ((cause: Error) => void) | undefined;
@@ -76,9 +80,12 @@ export function createSpeechRecognizer(): SpeechRecognizer {
 
   const load = async (): Promise<number> => {
     const base = new URL(import.meta.env.BASE_URL, location.href);
-    worker = new Worker(new URL('speech-recognizer.js', base));
+    const tinyasr = model === 'tinyasr';
+    worker = new Worker(
+      new URL(tinyasr ? 'speech-recognizer.js' : 'zipformer-recognizer.js', base),
+    );
     const reply = await request(
-      { type: 'prepare', baseUrl: new URL('spike-model/', base).href },
+      { type: 'prepare', baseUrl: new URL(tinyasr ? 'tinyasr-model/' : 'spike-model/', base).href },
       [],
       LOAD_TIMEOUT_MS,
     );

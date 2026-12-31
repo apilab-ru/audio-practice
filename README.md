@@ -36,8 +36,8 @@ mishear words, especially in singing, so treat the result as a hint.
 ## Stack
 
 Vue 3, TypeScript, and a service worker on the web. FastAPI, PostgreSQL, and a Python worker
-on the server. [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) in WebAssembly for speech
-recognition. Nx, Playwright, and Docker Compose for checks and delivery.
+on the server. TinyASR and [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) in WebAssembly for
+practice and subtitle drafts. Nx, Playwright, and Docker Compose for checks and delivery.
 
 ## Documentation
 

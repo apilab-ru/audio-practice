@@ -12,7 +12,7 @@ from fastapi import (
     Response,
     UploadFile,
 )
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -30,7 +30,8 @@ from .contracts import (
 from .cover import cover_file, embedded_cover, first_archive_cover
 from .models import Job, Song, Subtitles, UserUpload
 from .subtitles import SRT_MAX_BYTES, SubtitleError, parse_srt
-from .transcription import MAX_TRANSCRIPTION_MS, tinyasr_config
+
+MAX_DRAFT_DURATION_MS = 20 * 60 * 1000
 
 UploadStatus = Literal[
     "queued",
@@ -73,7 +74,7 @@ class DraftMetadata(CatalogModel):
     version_label: Optional[str]
 
 
-SubtitleDraftStatus = Literal["unavailable", "available", "requested", "ready"]
+SubtitleDraftStatus = Literal["unavailable", "available", "ready"]
 
 
 class UploadDetail(UploadReceipt):
@@ -94,6 +95,17 @@ class SubtitleFailure(CatalogModel):
     detail: CueError
 
 
+def read_subtitles(file: UploadFile, duration_ms: int) -> tuple[bytes, list[SubtitleCue]]:
+    data = file.file.read(SRT_MAX_BYTES + 1)
+    try:
+        if len(data) > SRT_MAX_BYTES:
+            raise SubtitleError("Choose an SRT file up to 256 KiB.")
+        return data, parse_srt(data, duration_ms)
+    except SubtitleError as error:
+        detail = CueError(message=str(error), cue_number=error.cue_number)
+        raise HTTPException(400, detail.model_dump(by_alias=True)) from error
+
+
 def owned_upload(session: Session, upload_id: str, user_id: str, lock: bool = False):
     query = (
         select(Job, Song)
@@ -112,17 +124,11 @@ def owned_upload(session: Session, upload_id: str, user_id: str, lock: bool = Fa
 
 
 def draft_status(job: Job, song: Song) -> SubtitleDraftStatus:
-    if job.kind == "subtitle_draft":
-        return "requested"
     if job.status != "needs_subtitles":
         return "unavailable"
     if job.subtitle_draft:
         return "ready"
-    if (
-        tinyasr_config()
-        and song.duration_ms is not None
-        and song.duration_ms <= MAX_TRANSCRIPTION_MS
-    ):
+    if song.duration_ms is not None and 0 < song.duration_ms <= MAX_DRAFT_DURATION_MS:
         return "available"
     return "unavailable"
 
@@ -331,30 +337,50 @@ def uploads_router(
             queue_again(job)
             return upload_detail(job, song)
 
-    @router.post(
-        "/{uploadId}/subtitle-draft",
-        operation_id="requestSubtitleDraft",
-        dependencies=mutations,
-        status_code=202,
-        responses=expected_errors,
+    @router.get(
+        "/{uploadId}/draft-audio",
+        operation_id="getUploadDraftAudio",
+        response_class=FileResponse,
+        responses={200: {"content": {"application/octet-stream": {}}}, **expected_errors},
     )
-    def request_subtitle_draft(
+    def get_draft_audio(
         uploadId: str, user_id: str = Depends(require_user)
+    ) -> FileResponse:
+        with sessions() as session:
+            job, song = owned_upload(session, uploadId, user_id)
+            if draft_status(job, song) != "available":
+                raise HTTPException(409, "This upload is not waiting for a subtitle draft")
+
+            path = media_path(media_root, song.media_key)
+            content_type = song.media_content_type
+
+        if path is None or not path.is_file():
+            raise HTTPException(404, "The stored recording is unavailable")
+
+        return FileResponse(
+            path,
+            media_type=content_type,
+            headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+        )
+
+    @router.put(
+        "/{uploadId}/subtitle-draft",
+        operation_id="saveSubtitleDraft",
+        dependencies=mutations,
+        responses={400: {"model": SubtitleFailure}, **expected_errors},
+    )
+    def save_subtitle_draft(
+        uploadId: str,
+        file: UploadFile = File(...),
+        user_id: str = Depends(require_user),
     ) -> UploadDetail:
         with sessions.begin() as session:
             job, song = owned_upload(session, uploadId, user_id, lock=True)
-            state = draft_status(job, song)
-            if state in ("requested", "ready"):
-                return upload_detail(job, song)
-            if job.status != "needs_subtitles":
-                raise HTTPException(409, "This upload is not waiting for subtitles")
-            if state != "available":
-                raise HTTPException(
-                    503, "TinyASR subtitle drafting is unavailable for this recording"
-                )
+            if song.duration_ms is None or draft_status(job, song) != "available":
+                raise HTTPException(409, "This upload is not waiting for a subtitle draft")
 
-            job.kind = "subtitle_draft"
-            queue_again(job)
+            draft, _ = read_subtitles(file, song.duration_ms)
+            job.subtitle_draft = draft.decode("utf-8")
             return upload_detail(job, song)
 
     @router.get(
@@ -395,15 +421,7 @@ def uploads_router(
             if job.status != "needs_subtitles" or song.duration_ms is None:
                 raise HTTPException(409, "This upload is not waiting for subtitles")
 
-            data = file.file.read(SRT_MAX_BYTES + 1)
-            try:
-                if len(data) > SRT_MAX_BYTES:
-                    raise SubtitleError("Choose an SRT file up to 256 KiB.")
-                cues = parse_srt(data, song.duration_ms)
-            except SubtitleError as error:
-                detail = CueError(message=str(error), cue_number=error.cue_number)
-                raise HTTPException(400, detail.model_dump(by_alias=True)) from error
-
+            _, cues = read_subtitles(file, song.duration_ms)
             store_subtitles(session, song.id, cues)
             job.subtitle_draft = None
             queue_again(job)

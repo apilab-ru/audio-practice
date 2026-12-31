@@ -16,3 +16,4 @@ docs
 **/.env.*
 # The web image downloads these files and verifies their checksums.
 apps/web/public/spike-model
+apps/web/public/tinyasr-model/*.gz

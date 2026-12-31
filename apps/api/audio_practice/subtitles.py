@@ -67,10 +67,3 @@ def parse_srt(data: bytes, duration_ms: int) -> list[SubtitleCue]:
 
     validate_cues(cues, duration_ms)
     return cues
-
-
-def srt_timestamp(offset_ms: int) -> str:
-    seconds, milliseconds = divmod(offset_ms, 1000)
-    minutes, seconds = divmod(seconds, 60)
-    hours, minutes = divmod(minutes, 60)
-    return f"{hours:02}:{minutes:02}:{seconds:02},{milliseconds:03}"

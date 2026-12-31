@@ -110,10 +110,28 @@ export function submitSubtitles(uploadId: string, data: FormData): Promise<Uploa
   });
 }
 
-/** Queue a private TinyASR draft for the stored recording. */
-export function requestSubtitleDraft(uploadId: string): Promise<UploadDetail> {
+/** Retrieve the private recording for local recognition. */
+export async function getDraftAudio(uploadId: string, signal: AbortSignal): Promise<ArrayBuffer> {
+  const response = await uploadResponse(`/uploads/${encodeURIComponent(uploadId)}/draft-audio`, {
+    signal,
+  });
+
+  return response.arrayBuffer();
+}
+
+/** Save an SRT generated on the device without publishing the recording. */
+export function saveSubtitleDraft(
+  uploadId: string,
+  text: string,
+  signal: AbortSignal,
+): Promise<UploadDetail> {
+  const data = new FormData();
+  data.set('file', new Blob([text], { type: 'application/x-subrip' }), 'subtitle-draft.srt');
+
   return uploadRequest(`/uploads/${encodeURIComponent(uploadId)}/subtitle-draft`, {
-    method: 'POST',
+    method: 'PUT',
+    body: data,
+    signal,
   });
 }
 

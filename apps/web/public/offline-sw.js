@@ -11,12 +11,11 @@ const SHELL_FILES = [
   '/speech-microphone.js',
   ...RELEASE_ASSETS,
 ];
-const MODEL_CACHE = 'audio-practice-model-909bffc2f4de5447907a9fd25161dd1170324f1d';
+const MODEL_CACHE = 'audio-practice-model-tinyasr-7f2dcfcf';
 const MODEL_FILES = [
-  '/spike-model/sherpa-onnx-asr.js',
-  '/spike-model/sherpa-onnx-wasm-main-asr-small.js',
-  '/spike-model/sherpa-onnx-wasm-main-asr-small.data',
-  '/spike-model/sherpa-onnx-wasm-main-asr-small.wasm',
+  '/tinyasr-model/tinyasr.wasm',
+  '/tinyasr-model/en-es-it-pt.tzf.gz',
+  '/tinyasr-model/silero_vad.onnx.gz',
 ];
 const LESSON_CACHE = 'audio-practice-lessons-v1';
 const LESSON_PATH = '/__offline/lesson/';
@@ -43,7 +42,10 @@ self.addEventListener('activate', (event) => {
 /** Retire older app shells and take control of open pages. */
 async function activateShell() {
   for (const name of await caches.keys()) {
-    if (name.startsWith('audio-practice-shell-') && name !== SHELL_CACHE) {
+    if (
+      (name.startsWith('audio-practice-shell-') && name !== SHELL_CACHE) ||
+      (name.startsWith('audio-practice-model-') && name !== MODEL_CACHE)
+    ) {
       await caches.delete(name);
     }
   }
