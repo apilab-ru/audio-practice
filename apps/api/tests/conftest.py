@@ -2,6 +2,9 @@ import os
 from pathlib import Path
 from uuid import uuid4
 
+# Importing the app starts monitoring. Tests must not send events.
+os.environ.pop("SENTRY_DSN", None)
+
 import pytest
 from alembic import command
 from alembic.config import Config

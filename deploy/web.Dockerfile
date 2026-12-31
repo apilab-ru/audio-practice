@@ -13,7 +13,16 @@ COPY apps/web apps/web
 
 # The Google client ID is public. It stays empty until Release 2.
 ARG VITE_GOOGLE_CLIENT_ID=
-RUN VITE_GOOGLE_CLIENT_ID="$VITE_GOOGLE_CLIENT_ID" npx vite build --config apps/web/vite.config.mts
+
+# Error monitoring. The DSN is public. The token stays in this build stage and
+# is not in the final image.
+ARG VITE_SENTRY_DSN=
+ARG SENTRY_AUTH_TOKEN=
+ARG SENTRY_ORG=
+ARG SENTRY_PROJECT=
+
+# Vite reads the build arguments from the environment.
+RUN npx vite build --config apps/web/vite.config.mts
 
 FROM caddy:2-alpine
 

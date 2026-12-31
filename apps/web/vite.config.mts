@@ -5,6 +5,7 @@ import type { ServerOptions } from 'node:https';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
+import { sentryVitePlugin } from '@sentry/bundler-plugins/vite';
 import vue from '@vitejs/plugin-vue';
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
@@ -65,6 +66,25 @@ function buildOfflineShell(): Plugin {
   };
 }
 
+/** Upload source maps and remove them from the build when a Sentry token is set. */
+function uploadSourceMaps(): Plugin[] {
+  const authToken = process.env.SENTRY_AUTH_TOKEN;
+
+  if (!authToken) return [];
+
+  // The plugin reads SENTRY_ORG and SENTRY_PROJECT. Build IDs link the maps
+  // to errors, so the build needs no release and sends no commit history.
+  return [
+    sentryVitePlugin({
+      authToken,
+      telemetry: false,
+      release: { inject: false, create: false, finalize: false, setCommits: false, deploy: false },
+      // A Sentry failure must not stop a deployment.
+      errorHandler: (problem) => console.warn(`Source maps: ${problem.message}`),
+    }),
+  ].flat();
+}
+
 export default defineConfig(() => ({
   root: import.meta.dirname,
   cacheDir: '../../node_modules/.vite/apps/web',
@@ -79,7 +99,7 @@ export default defineConfig(() => ({
     host: 'localhost',
     proxy: catalogProxy,
   },
-  plugins: [vue(), nxReadySignal(), buildOfflineShell()],
+  plugins: [vue(), nxReadySignal(), buildOfflineShell(), uploadSourceMaps()],
   build: {
     outDir: './dist',
     emptyOutDir: true,

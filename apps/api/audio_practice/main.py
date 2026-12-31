@@ -9,13 +9,17 @@ from sqlalchemy.orm import sessionmaker
 from .auth import auth_router, session_auth
 from .catalog import catalog_router
 from .config import database_url, media_directory
+from .monitoring import start_monitoring
 from .uploads import uploads_router
 
 
 def create_app(
     db_url: Optional[str] = None, media_root: Optional[Path] = None
 ) -> FastAPI:
-    engine = create_engine(db_url or database_url(), pool_pre_ping=True)
+    # Hidden parameters keep row values out of error messages.
+    engine = create_engine(
+        db_url or database_url(), pool_pre_ping=True, hide_parameters=True
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -34,4 +38,5 @@ def create_app(
     return app
 
 
+start_monitoring("api")
 app = create_app()

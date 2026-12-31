@@ -13,7 +13,7 @@ Ship a mobile-friendly Vue app that lets learners download a song, practice spea
 | Data and processing       | PostgreSQL, SQLAlchemy, Alembic, and a separate worker that claims upload jobs                                                                                    |
 | Media and offline storage | Persistent server volume for song files, service worker caches for completed downloads, the app shell and recognition assets, and IndexedDB for practice progress |
 | Speech                    | Benchmark sherpa-onnx WebAssembly with an English model in a Web Worker                                                                                           |
-| Delivery                  | Nx targets, Vitest, Playwright, pytest, CI, and Docker Compose behind HTTPS on the VPS                                                                            |
+| Delivery                  | Nx targets, Vitest, Playwright, pytest, CI, Sentry, and Docker Compose behind HTTPS on the VPS                                                                    |
 
 ## Current state
 

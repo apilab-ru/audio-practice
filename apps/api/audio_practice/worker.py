@@ -9,6 +9,7 @@ from time import sleep
 from typing import Optional
 from uuid import uuid4
 
+import sentry_sdk
 from sqlalchemy import (
     DateTime,
     and_,
@@ -29,6 +30,7 @@ from .contracts import SubtitleCue, validate_cues
 from .discogs import discogs_release, normalized
 from .lrclib import load_lrclib_subtitles
 from .models import Genre, Job, Song, Subtitles, UserUpload
+from .monitoring import start_monitoring
 from .subtitle_provider import (
     DURATION_TOLERANCE_MS,
     RecordingMetadata,
@@ -371,11 +373,20 @@ def run_once(sessions: sessionmaker, media_root: Path) -> bool:
     if claim is None:
         return False
 
-    try:
-        process_claim(sessions, media_root, claim)
-    except Exception as error:
-        LOGGER.exception("Could not process upload %s", claim.job_id)
-        retry_or_fail(sessions, claim, error)
+    with sentry_sdk.isolation_scope() as scope:
+        # The breadcrumbs up to here are only the queries that look for jobs.
+        scope.clear_breadcrumbs()
+        scope.set_tag("song_id", claim.song_id)
+        try:
+            with sentry_sdk.start_span(
+                name="process upload",
+                attributes={"sentry.op": "queue.process", "song_id": claim.song_id},
+                parent_span=None,
+            ):
+                process_claim(sessions, media_root, claim)
+        except Exception as error:
+            LOGGER.exception("Could not process upload %s", claim.job_id)
+            retry_or_fail(sessions, claim, error)
 
     return True
 
@@ -394,7 +405,11 @@ def clear_expired_enrichment(sessions: sessionmaker) -> None:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
-    sessions = sessionmaker(create_engine(database_url(), pool_pre_ping=True))
+    start_monitoring("worker")
+    # Hidden parameters keep row values out of error messages.
+    sessions = sessionmaker(
+        create_engine(database_url(), pool_pre_ping=True, hide_parameters=True)
+    )
     media_root = media_directory()
     next_cleanup = utc_now()
     while True:

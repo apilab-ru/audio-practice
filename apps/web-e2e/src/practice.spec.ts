@@ -46,6 +46,8 @@ interface MicrophoneLog {
   closedAt: number;
   playedAt: number;
   openTracks: () => number;
+  suspendAudio: () => Promise<void>;
+  endTrack: () => void;
   setLevel: (level: number) => void;
 }
 
@@ -90,12 +92,20 @@ async function replaceMicrophone(page: Page): Promise<void> {
     const tracks: MediaStreamTrack[] = [];
     let level = 0.3;
     let gain: GainNode | undefined;
+    let appAudio: BaseAudioContext | undefined;
     const log: MicrophoneLog = {
       playerWasPaused: [],
       positions: [],
       closedAt: 0,
       playedAt: 0,
       openTracks: () => tracks.filter(({ readyState }) => readyState === 'live').length,
+      suspendAudio: async () => (appAudio as AudioContext).suspend(),
+      endTrack: () => {
+        const track = tracks.at(-1);
+        track?.stop();
+        // A page that stops a track gets no event. The phone sends one.
+        track?.dispatchEvent(new Event('ended'));
+      },
       setLevel: (value) => {
         level = value;
 
@@ -110,6 +120,12 @@ async function replaceMicrophone(page: Page): Promise<void> {
       },
       true,
     );
+    window.AudioWorkletNode = class extends AudioWorkletNode {
+      constructor(context: BaseAudioContext, name: string) {
+        super(context, name);
+        appAudio = context;
+      }
+    };
     // WebKit can drop a function that is set on navigator.mediaDevices itself.
     MediaDevices.prototype.getUserMedia = async (): Promise<MediaStream> => {
       const player = document.querySelector('audio');
@@ -201,8 +217,8 @@ test('scores phrases, offers retry, replay and skip, and restores progress', asy
     await expect(page.getByText('The morning train is waiting.')).toBeVisible();
     expect(await readLog(page, (log) => log.playerWasPaused)).toEqual([true]);
     const [stoppedAt] = await readLog(page, (log) => log.positions);
-    expect(stoppedAt).toBeGreaterThan(0.9);
-    expect(stoppedAt).toBeLessThan(1.5);
+    expect(stoppedAt).toBeGreaterThan(1.3);
+    expect(stoppedAt).toBeLessThan(1.9);
 
     await ok.click();
     await expect(page.getByText('5 of 5 words matched')).toBeVisible();
@@ -234,8 +250,8 @@ test('scores phrases, offers retry, replay and skip, and restores progress', asy
     await expect(page.getByRole('status')).toHaveText('Listen…');
     await expect(ok).toBeEnabled();
     const position = (await readLog(page, (log) => log.positions)).at(-1);
-    expect(position).toBeGreaterThan(3.9);
-    expect(position).toBeLessThan(4.5);
+    expect(position).toBeGreaterThan(4.3);
+    expect(position).toBeLessThan(4.9);
     await expect.poll(() => readStoredCue(page)).toBe('2');
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Phrase 2 of 2' })).toBeVisible();
@@ -331,6 +347,35 @@ test('replays the phrase at any time', async ({ page }) => {
     await expect(ok).toBeEnabled();
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(replay).toBeEnabled();
+  } finally {
+    server.close();
+  }
+});
+
+test('continues the recording after the phone interrupts the microphone', async ({ page }) => {
+  const { server, origin } = await startServer({ heard: 'THE MORNING TRAIN IS WAITING' });
+
+  try {
+    await replaceMicrophone(page);
+    await openPractice(page, origin);
+    const status = page.getByRole('status');
+    const highlighted = page.locator('.spoken-phrase-matched');
+    await page.getByRole('button', { name: 'Listen and repeat' }).click();
+    await expect(status).toHaveText(/^Your turn/);
+
+    await readLog(page, (log) => log.suspendAudio());
+    // Words appear only when samples arrive again.
+    await expect(highlighted).toHaveCount(5);
+    await expect(status).toHaveText(/^Your turn/);
+
+    await readLog(page, (log) => log.endTrack());
+    await expect.poll(() => readLog(page, (log) => log.openTracks())).toBe(1);
+    await expect(status).toHaveText(/^Your turn/);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'OK' }).click();
+    await expect(page.getByText('5 of 5 words matched')).toBeVisible();
+    expect(await readLog(page, (log) => log.openTracks())).toBe(0);
   } finally {
     server.close();
   }

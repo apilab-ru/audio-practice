@@ -52,6 +52,20 @@ docker compose -f deploy/compose.yaml up -d --build
 The build downloads the speech model and verifies its checksums. Migrations run
 before the API and worker start. Caddy gets the HTTPS certificate.
 
+### Error monitoring
+
+[Sentry](https://sentry.io) receives errors, traces, and logs when its settings
+are present. Without them, the app sends nothing. See the
+[data rules](./docs/implementation/05-release.md#6c-error-monitoring).
+
+Set `SENTRY_WEB_DSN` and `SENTRY_API_DSN` in `deploy/.env`. To see original
+source lines in web errors, also set `SENTRY_AUTH_TOKEN` to an organization
+token. Then rebuild the services.
+
+Sentry derives a location from the IP address. In each Sentry project, turn on
+**Prevent Storing of IP Addresses** and add a data scrubbing rule that removes
+`$user.geo.**`.
+
 ### Update
 
 Make a backup first. Then get the new code and rebuild.

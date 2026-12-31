@@ -23,6 +23,10 @@ services:
       dockerfile: deploy/web.Dockerfile
       args:
         VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+        VITE_SENTRY_DSN: ${SENTRY_WEB_DSN:-}
+        SENTRY_AUTH_TOKEN: ${SENTRY_AUTH_TOKEN:-}
+        SENTRY_ORG: ${SENTRY_ORG:-apilab}
+        SENTRY_PROJECT: ${SENTRY_WEB_PROJECT:-audio-practice-web}
     restart: unless-stopped
     environment:
       SITE_HOSTNAME: ${SITE_HOSTNAME:?Set SITE_HOSTNAME in deploy/.env}
@@ -69,6 +73,7 @@ services:
       <<: *database-environment
       PUBLIC_WEB_ORIGIN: ${PUBLIC_WEB_ORIGIN:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      SENTRY_DSN: ${SENTRY_API_DSN:-}
 
   worker:
     <<: *after-migration
@@ -76,6 +81,7 @@ services:
     environment:
       <<: *database-environment
       DISCOGS_TOKEN: ${DISCOGS_TOKEN:-}
+      SENTRY_DSN: ${SENTRY_API_DSN:-}
 
 volumes:
   postgres-data:

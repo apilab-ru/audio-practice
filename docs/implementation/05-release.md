@@ -41,3 +41,27 @@ Deploy a working portfolio demo and verify its supported online and offline flow
 - For Release 1, verify catalog search, full-file download, opening practice from a subtitle line, and offline practice on the HTTPS deployment.
 - For Release 2, also verify Google sign-in and upload publication and withdrawal.
 - Record the physical iPhone and Android results for the practice modes included in the release.
+
+## 6C. Error monitoring
+
+### Purpose
+
+Show the project owner which errors and slow requests happen in production.
+
+### Requirements
+
+- Send web errors to one Sentry project. Send API and worker errors to a second project.
+- Send errors, traces, and logs. Sample 10% of traces in production and all traces in other environments.
+- Link a browser request and its API request in one trace. Do not send trace headers to other services.
+- Send the song ID with an error when it is known. Do not send other user data: IP address, account, browser version, cookies, headers, request content, search text, or upload IDs.
+- Set both Sentry projects to discard the IP address and the location that Sentry derives from it.
+- Record the browser session only when an error occurs. Mask all text and input, and block all media. Do not record while the address contains search text.
+- Upload source maps during the production build when a Sentry token is set. Do not publish them on the site.
+- Send nothing when no Sentry address (DSN) is set. Keep it empty for local work, tests, and CI.
+
+### Verification
+
+- Test that private values are removed before sending and that the song ID stays.
+- Send a test error from the web app, the API, and the worker. Find each one in Sentry.
+- Find one trace that contains the browser request and the API request.
+- Check that a web error shows the original source line and that the site serves no source maps.
