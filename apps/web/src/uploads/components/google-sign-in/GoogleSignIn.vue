@@ -1,18 +1,15 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import { LoadingSkeleton } from '../../../shared/components/loading-skeleton';
+import type {
+  GoogleButtonStatus,
+  GoogleIdentity,
+  GoogleSignInEmits,
+} from './google-sign-in.models';
 
-interface GoogleIdentity {
-  initialize(config: {
-    client_id: string;
-    callback: (response: { credential: string }) => void;
-  }): void;
-  renderButton(element: HTMLElement, config: { type: 'standard'; size: 'large' }): void;
-}
-
-const emit = defineEmits<{ credential: [value: string] }>();
+const emit = defineEmits<GoogleSignInEmits>();
 const target = ref<HTMLElement>();
-const status = ref<'loading' | 'ready' | 'failed' | 'unconfigured'>('loading');
+const status = ref<GoogleButtonStatus>('loading');
 const clientId = String(import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '');
 
 onMounted((): void => loadGoogleButton());

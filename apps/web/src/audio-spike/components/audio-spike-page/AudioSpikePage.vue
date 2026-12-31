@@ -8,23 +8,7 @@ import {
 } from '../../../speech/microphone';
 import { createSpeechRecognizer } from '../../../speech/speech-recognizer';
 import { LoadingSkeleton } from '../../../shared/components/loading-skeleton';
-
-type ModelState = 'idle' | 'loading' | 'ready';
-type Phase = 'idle' | 'preview' | 'recording' | 'decoding';
-type SampleMode = 'microphone only' | 'with playback';
-
-interface Sample {
-  mode: SampleMode;
-  activity: string;
-  output: string;
-  cue: string;
-  seconds: number;
-}
-
-interface Result extends Sample {
-  text: string;
-  latencyMs: number;
-}
+import type { ModelState, Phase, Result, Sample, SampleMode } from './audio-spike-page.models';
 
 const audio = ref<HTMLAudioElement>();
 const audioUrl = ref('');

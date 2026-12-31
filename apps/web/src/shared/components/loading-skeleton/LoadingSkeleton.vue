@@ -1,8 +1,7 @@
 <script setup lang="ts">
-defineProps<{
-  layout: 'list' | 'song' | 'panel' | 'lyrics' | 'editor' | 'line' | 'button' | 'cover';
-  label?: string;
-}>();
+import type { LoadingSkeletonProps } from './loading-skeleton.models';
+
+defineProps<LoadingSkeletonProps>();
 </script>
 
 <template>

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { markMatchedWords, type WordResult } from '../../models/word-match';
+import { markMatchedWords } from '../../models/word-match';
 import { MarkedLetters } from '../marked-letters';
+import type { SpokenPhraseProps } from './spoken-phrase.models';
 
-const props = defineProps<{ text: string; words: WordResult[] }>();
+const props = defineProps<SpokenPhraseProps>();
 
 const parts = computed(() => markMatchedWords(props.text, props.words));
 </script>

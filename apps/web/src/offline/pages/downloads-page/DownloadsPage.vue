@@ -8,13 +8,14 @@ import { LessonSubtitles } from '../../../practice/components/lesson-subtitles';
 import { AppIcon } from '../../../shared/components/app-icon';
 import { AppNavigation } from '../../../shared/components/app-navigation';
 import { LoadingSkeleton } from '../../../shared/components/loading-skeleton';
+import type { LoadStatus } from '../../../shared/models/load-status';
 import { listSavedLessons, removeSavedLesson, saveLesson } from '../../api/offline-library';
 import { fromSavedLesson, type SavedLesson } from '../../models/offline-lesson';
 
 const route = useRoute();
 const router = useRouter();
 const lessons = ref<SavedLesson[]>([]);
-const status = ref<'loading' | 'loaded' | 'failed'>('loading');
+const status = ref<LoadStatus>('loading');
 const busy = ref(false);
 const desktopError = ref('');
 const selectedLesson = computed(() => {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { formatSongDuration } from '../../../catalog/models/catalog-song';
+import type { SongPositionEmits, SongPositionProps } from './song-position.models';
 
 const KEY_STEPS_MS: Record<string, number> = {
   ArrowLeft: -5_000,
@@ -9,12 +10,8 @@ const KEY_STEPS_MS: Record<string, number> = {
   ArrowUp: 5_000,
 };
 
-const props = defineProps<{
-  positionMs: number;
-  durationMs: number;
-  disabled: boolean;
-}>();
-const emit = defineEmits<{ seek: [positionMs: number] }>();
+const props = defineProps<SongPositionProps>();
+const emit = defineEmits<SongPositionEmits>();
 
 /** Position under the finger. The song moves there after the drag ends. */
 const draggedMs = ref<number>();

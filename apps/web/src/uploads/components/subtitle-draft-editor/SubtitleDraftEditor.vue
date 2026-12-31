@@ -2,9 +2,13 @@
 import { onMounted, ref } from 'vue';
 import { LoadingSkeleton } from '../../../shared/components/loading-skeleton';
 import { getSubtitleDraft, subtitleDraftUrl } from '../../api/uploads-client';
+import type {
+  SubtitleDraftEditorEmits,
+  SubtitleDraftEditorProps,
+} from './subtitle-draft-editor.models';
 
-const props = defineProps<{ uploadId: string; busy: boolean }>();
-const emit = defineEmits<{ submit: [data: FormData] }>();
+const props = defineProps<SubtitleDraftEditorProps>();
+const emit = defineEmits<SubtitleDraftEditorEmits>();
 
 const text = ref('');
 const loading = ref(true);

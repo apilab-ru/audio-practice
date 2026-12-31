@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { isCatalogPreviewEnabled } from '../../../shared/api/catalog-config';
+import type { LoadStatus } from '../../../shared/models/load-status';
 import { AppIcon } from '../../../shared/components/app-icon';
 import { LoadingSkeleton } from '../../../shared/components/loading-skeleton';
 import { getCatalogSong, type ApiSongDetail } from '../../api/catalog-client';
@@ -38,7 +39,7 @@ const detail = ref<ApiSongDetail>();
 const saved = ref<SavedLesson>();
 const downloadBusy = ref(false);
 const downloadError = ref('');
-const status = ref<'loading' | 'failed' | 'loaded'>('loaded');
+const status = ref<LoadStatus>('loaded');
 const attempt = ref(0);
 const song = computed(() => {
   if (catalogPreviewEnabled) return previewCatalog.find(({ id }) => id === songId.value);

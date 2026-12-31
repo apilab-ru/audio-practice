@@ -11,10 +11,15 @@ export interface RecognizedPhrase {
   heapBytes?: number;
 }
 
+export type RecognizeSpeech = (
+  samples: Float32Array<ArrayBuffer>,
+  sampleRate: number,
+) => Promise<RecognizedPhrase>;
+
 export interface SpeechRecognizer {
   /** Load the runtime and model once and report their size in bytes. */
   prepare: () => Promise<number>;
-  recognize: (samples: Float32Array<ArrayBuffer>, sampleRate: number) => Promise<RecognizedPhrase>;
+  recognize: RecognizeSpeech;
   close: () => void;
 }
 
@@ -90,7 +95,7 @@ export function createSpeechRecognizer(): SpeechRecognizer {
     return ready;
   };
 
-  const decode: SpeechRecognizer['recognize'] = async (samples, sampleRate) => {
+  const decode: RecognizeSpeech = async (samples, sampleRate) => {
     await prepare();
     const reply = await request(
       { type: 'decode', samples, sampleRate },

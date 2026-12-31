@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import type { OfflineLesson } from '../../../offline/models/offline-lesson';
 import { AppIcon } from '../../../shared/components/app-icon';
+import type { LessonSubtitlesProps } from './lesson-subtitles.models';
 
-const props = defineProps<{ songId: string; cues: OfflineLesson['cues']; currentCueId?: string }>();
+const props = defineProps<LessonSubtitlesProps>();
 
 const route = useRoute();
 const currentNumber = computed(

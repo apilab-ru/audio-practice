@@ -3,6 +3,7 @@ import type { components } from '../../shared/api/schema';
 export type UploadDetail = components['schemas']['UploadDetail'];
 export type UploadReceipt = components['schemas']['UploadReceipt'];
 export type UploadMetadata = components['schemas']['UploadMetadata'];
+export type CurrentUser = components['schemas']['CurrentUser'];
 
 const MUTATION_HEADER = { 'X-Audio-Practice': '1' };
 
@@ -51,7 +52,7 @@ async function uploadRequest<T>(path: string, init: RequestInit = {}): Promise<T
 /** Read the account associated with the browser's session cookie. */
 export async function getCurrentUser(): Promise<string | undefined> {
   try {
-    const account = await uploadRequest<components['schemas']['CurrentUser']>('/auth/me');
+    const account = await uploadRequest<CurrentUser>('/auth/me');
 
     return account.userId;
   } catch (error) {
@@ -63,7 +64,7 @@ export async function getCurrentUser(): Promise<string | undefined> {
 
 /** Start an app session using the credential returned by Google. */
 export async function signInWithGoogle(credential: string): Promise<string> {
-  const account = await uploadRequest<components['schemas']['CurrentUser']>('/auth/google', {
+  const account = await uploadRequest<CurrentUser>('/auth/google', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ credential }),

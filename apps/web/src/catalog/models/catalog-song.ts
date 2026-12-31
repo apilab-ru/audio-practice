@@ -5,6 +5,8 @@ export interface CatalogGenre {
   label: string;
 }
 
+export type CoverStyle = 'mountains' | 'circles' | 'lantern';
+
 export interface CatalogSong {
   id: string;
   title: string;
@@ -14,7 +16,7 @@ export interface CatalogSong {
   durationMs: number;
   cueCount?: number;
   coverUrl?: string;
-  coverStyle?: 'mountains' | 'circles' | 'lantern';
+  coverStyle?: CoverStyle;
 }
 
 /** Send API-relative cover paths through the API prefix. */

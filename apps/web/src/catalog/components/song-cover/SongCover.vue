@@ -2,12 +2,9 @@
 import { ref, watch } from 'vue';
 import { AppIcon } from '../../../shared/components/app-icon';
 import { LoadingSkeleton } from '../../../shared/components/loading-skeleton';
-import type { CatalogSong } from '../../models/catalog-song';
+import type { SongCoverProps } from './song-cover.models';
 
-const props = defineProps<{
-  coverUrl?: string;
-  coverStyle?: CatalogSong['coverStyle'];
-}>();
+const props = defineProps<SongCoverProps>();
 
 const failed = ref(false);
 const loaded = ref(false);
