@@ -50,7 +50,7 @@ Keep label text and its input on separate lines. Prettier owns Vue formatting.
 | Web unit tests            | `npm exec nx -- test @audio-practice/web`                                         |
 | API and database tests    | `npm exec nx -- test @audio-practice/api` with `TEST_DATABASE_URL` set            |
 | Production build          | `npm exec nx -- build @audio-practice/web`                                        |
-| Browser tests             | `npm exec nx -- e2e @audio-practice/web-e2e` after installing Playwright browsers |
+| Chromium browser tests    | `npm exec nx -- e2e @audio-practice/web-e2e` after `npx playwright install chromium` |
 
 Create `.venv` and install `apps/api/requirements-dev.txt` before the API tests.
 Install FFmpeg. Set `TEST_DATABASE_URL` to a dedicated PostgreSQL database.
