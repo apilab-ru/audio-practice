@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRouter } from 'vue-router';
 import { ReleaseInformation } from '../../../catalog/components/release-information';
 import { SongCover } from '../../../catalog/components/song-cover';
 import { SongRow } from '../../../catalog/components/song-row';
@@ -36,6 +36,7 @@ const {
   reset,
 } = useUploadWorkflow();
 
+const router = useRouter();
 const editing = ref(false);
 const selectedFileName = ref('');
 const audioInput = ref<HTMLInputElement>();
@@ -105,6 +106,14 @@ function correctMetadata(event: SubmitEvent): void {
     artist: String(data.get('artist') ?? ''),
     album: String(data.get('album') ?? ''),
   });
+}
+
+/** On desktop, open the published song inside the Downloads split view. */
+function openCatalogEntry(event: MouseEvent, songId: string): void {
+  if (!window.matchMedia('(min-width: 900px)').matches) return;
+
+  event.preventDefault();
+  void router.push({ name: 'downloads', query: { song: songId } });
 }
 
 /** Delete the withdrawn recording after the owner confirms. */
@@ -337,6 +346,7 @@ function uploadSrt(event: SubmitEvent): void {
               v-if="upload.status === 'published' && upload.songId"
               class="practice-button practice-button-primary upload-primary-action"
               :to="{ name: 'song', params: { songId: upload.songId } }"
+              @click="openCatalogEntry($event, upload.songId)"
             >
               Open catalog entry
             </RouterLink>
