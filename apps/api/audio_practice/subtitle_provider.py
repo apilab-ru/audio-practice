@@ -7,7 +7,12 @@ from .contracts import CatalogModel
 from .discogs import normalized
 
 DURATION_TOLERANCE_MS = 750
-MAX_RESPONSE_BYTES = 512 * 1024
+# LRCLIB returns up to 20 recordings, each with its lyrics in several formats.
+MAX_RESPONSE_BYTES = 4 * 1024 * 1024
+
+
+class ResponseTooLarge(Exception):
+    """The subtitle provider sent more data than the worker accepts."""
 
 
 class RecordingMetadata(CatalogModel):
@@ -42,5 +47,7 @@ def read_subtitle_response(response: requests.Response) -> bytearray:
     for chunk in response.iter_content(16 * 1024):
         data.extend(chunk)
         if len(data) > MAX_RESPONSE_BYTES:
-            raise ValueError("The LRCLIB response exceeded the size limit.")
+            raise ResponseTooLarge(
+                f"The LRCLIB response exceeded {MAX_RESPONSE_BYTES} bytes."
+            )
     return data

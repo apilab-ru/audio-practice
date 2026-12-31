@@ -8,6 +8,7 @@ from pydantic import Field, TypeAdapter, ValidationError
 from .contracts import CatalogModel, SubtitleCue, validate_cues
 from .subtitle_provider import (
     RecordingMetadata,
+    ResponseTooLarge,
     matching_album,
     matching_recording,
     read_subtitle_response,
@@ -94,6 +95,10 @@ def load_lrclib_subtitles(lookup: RecordingMetadata) -> list[SubtitleCue]:
                 return []
 
             recordings = RECORDINGS.validate_json(read_subtitle_response(response))
+    except ResponseTooLarge:
+        # Sentry reports logged errors. The upload continues without a match.
+        LOGGER.exception("The LRCLIB response is too large.")
+        return []
     except (requests.RequestException, ValidationError, ValueError):
         LOGGER.warning("LRCLIB did not provide an eligible timed subtitle match.")
         return []
