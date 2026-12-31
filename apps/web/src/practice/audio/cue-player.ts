@@ -1,5 +1,7 @@
 const SEEK_TOLERANCE_SECONDS = 0.25;
 const END_TOLERANCE_SECONDS = 0.03;
+// Headphones play the sound late, and singers often hold the last word past the cue.
+const TAIL_SECONDS = 0.4;
 const MIN_CHECK_MS = 10;
 const MAX_CHECK_MS = 250;
 
@@ -23,7 +25,7 @@ export async function playCue(
   signal: AbortSignal,
 ): Promise<void> {
   const start = cue.startMs / 1000;
-  const end = cue.endMs / 1000;
+  const end = cue.endMs / 1000 + TAIL_SECONDS;
   const stop = (): void => player.pause();
   // Stop at once, because the next round can start the same player in this tap.
   signal.addEventListener('abort', stop);

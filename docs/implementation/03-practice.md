@@ -8,7 +8,7 @@ Let the learner listen to a phrase, repeat it, and see which words the app recog
 
 ### Requirements
 
-- Play the recording from the cue start to its end and show the cue text.
+- Play the recording from the cue start to 0.4 seconds after its end and show the cue text. Headphones play the sound late, and singers often hold the last word.
 - Stop playback before opening the microphone. Keep the subtitle visible during the attempt.
 - Let the learner repeat the full phrase at their own pace. Keep recording past the original cue duration if the learner is still speaking or pauses briefly between words.
 - Finish recording when the app detects the end of the learner's utterance or the learner presses **OK**. Show **OK** throughout the recording.
@@ -19,6 +19,7 @@ Let the learner listen to a phrase, repeat it, and see which words the app recog
 - Close the microphone before playback starts. Then wait one second so that Bluetooth headphones can return from headset mode to stereo. Skip the wait when the microphone has been closed for longer.
 - Keep the practice buttons at the bottom of the screen within reach of the thumb. Keep them visible while the page scrolls and in the same place during each stage. Do not cover the end of the page.
 - Always show **Replay phrase**. During playback, start the phrase again. During recording, discard the recording, play the phrase, and record again.
+- When the phone interrupts the microphone, reconnect it and continue the same recording. Ask the learner to try again only when this fails.
 - Offer retry, replay, and skip. Treat silence or unusable audio as a retry state.
 - Save attempts and the current cue on the device. Support the entire flow with a downloaded lesson and the app open.
 
@@ -39,6 +40,7 @@ Practice always plays the saved copy of a lesson. This gives online and offline 
 - Repeat part of a phrase and verify that only the recognized words are highlighted before the recording ends.
 - Confirm that microphone capture begins after playback stops and that a reload restores the saved cue and attempts.
 - Repeat a phrase more slowly than the original cue and pause briefly between words. Verify that recording captures the full response before scoring.
+- Interrupt the audio processing and the microphone during a recording. Verify that the recording continues without a message.
 - Press **OK** before automatic completion and verify that the app stops recording and scores the audio captured so far.
 - Complete the flow with real microphone input on both phones in airplane mode.
 

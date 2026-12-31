@@ -1,6 +1,8 @@
 import type { Samples } from './samples';
 
 const START_TIMEOUT_MS = 5_000;
+const RECOVERY_TIMEOUT_MS = 2_000;
+const MAX_RECOVERIES = 3;
 
 export interface MicrophoneCapture {
   sampleRate: number;
@@ -8,7 +10,10 @@ export interface MicrophoneCapture {
 }
 
 export interface Microphone {
-  /** Open the hardware stream and deliver samples until the capture stops. */
+  /**
+   * Open the hardware stream and deliver samples until the capture stops.
+   * Reports an interruption only when the microphone cannot be reconnected.
+   */
   open: (
     receive: (samples: Samples) => void,
     interrupted: () => void,
@@ -19,7 +24,7 @@ export interface Microphone {
 }
 
 /** Fail when the browser keeps audio processing suspended. */
-async function startContext(context: AudioContext): Promise<void> {
+async function startContext(context: AudioContext, timeoutMs: number): Promise<void> {
   let timer: number | undefined;
 
   try {
@@ -28,13 +33,26 @@ async function startContext(context: AudioContext): Promise<void> {
       new Promise<never>((_, reject) => {
         timer = window.setTimeout(
           (): void => reject(new Error('The microphone did not start. Try again.')),
-          START_TIMEOUT_MS,
+          timeoutMs,
         );
       }),
     ]);
   } finally {
     window.clearTimeout(timer);
   }
+}
+
+/** Ask the browser for the microphone. */
+function requestStream(): Promise<MediaStream> {
+  return navigator.mediaDevices.getUserMedia({
+    video: false,
+    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+  });
+}
+
+/** Release the hardware behind a stream. */
+function stopStream(stream: MediaStream): void {
+  stream.getTracks().forEach((track) => track.stop());
 }
 
 /** Explain a rejected microphone request in terms the learner can act on. */
@@ -56,63 +74,131 @@ export function createMicrophone(): Microphone {
     throw new Error('Open the app over HTTPS or localhost to use the microphone.');
   }
 
-  const context = new AudioContext();
+  let context: AudioContext | undefined;
   let worklet: Promise<void> | undefined;
 
+  /** Reuse audio processing, or create it again after a failure. */
+  const prepareContext = (): AudioContext => {
+    context ??= new AudioContext();
+
+    return context;
+  };
+
+  /** Drop audio processing that failed, so that the next attempt does not reuse it. */
+  const discardContext = (): void => {
+    void context?.close().catch((): undefined => undefined);
+    context = undefined;
+    worklet = undefined;
+  };
+
   const wake = (): void => {
-    void context.resume().catch((): undefined => undefined);
+    void prepareContext()
+      .resume()
+      .catch((): undefined => undefined);
   };
 
   const open: Microphone['open'] = async (receive, interrupted) => {
+    const audio = prepareContext();
     let stream: MediaStream | undefined;
 
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: false,
-        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
-      });
-      await startContext(context);
-      worklet ??= context.audioWorklet.addModule(`${import.meta.env.BASE_URL}speech-microphone.js`);
+      stream = await requestStream();
+      await startContext(audio, START_TIMEOUT_MS);
+      worklet ??= audio.audioWorklet.addModule(`${import.meta.env.BASE_URL}speech-microphone.js`);
       await worklet;
     } catch (cause) {
-      worklet = undefined;
-      stream?.getTracks().forEach((track) => track.stop());
+      if (stream) stopStream(stream);
+
+      discardContext();
       throw describeProblem(cause);
     }
 
-    const tracks = stream.getTracks();
-    const source = context.createMediaStreamSource(stream);
-    const node = new AudioWorkletNode(context, 'speech-microphone');
-    const checkContext = (): void => {
-      if (context.state !== 'running') interrupted();
+    const node = new AudioWorkletNode(audio, 'speech-microphone');
+    let input = stream;
+    let source: MediaStreamAudioSourceNode;
+    let stopped = false;
+    let recovering = false;
+    let recoveries = 0;
+
+    const inputEnded = (): boolean =>
+      input.getTracks().some(({ readyState }) => readyState === 'ended');
+
+    /** Connect a stream to the running capture. */
+    const connect = (next: MediaStream): void => {
+      input = next;
+      input.getTracks().forEach((track) => track.addEventListener('ended', recover));
+      source = audio.createMediaStreamSource(input);
+      source.connect(node);
     };
+
+    const disconnect = (): void => {
+      input.getTracks().forEach((track) => track.removeEventListener('ended', recover));
+      stopStream(input);
+      source.disconnect();
+    };
+
+    /** Phones interrupt capture when headphones or other apps change the sound. Reconnect it. */
+    async function recover(): Promise<void> {
+      if (stopped || recovering || (audio.state === 'running' && !inputEnded())) return;
+
+      recovering = true;
+      recoveries += 1;
+      console.warn(
+        `Microphone interruption ${recoveries}: audio is ${audio.state}, input ${inputEnded() ? 'ended' : 'is live'}.`,
+      );
+
+      try {
+        if (recoveries > MAX_RECOVERIES) throw new Error('The microphone keeps failing.');
+
+        if (inputEnded()) {
+          disconnect();
+          const next = await requestStream();
+
+          if (stopped) {
+            stopStream(next);
+
+            return;
+          }
+
+          connect(next);
+        }
+
+        await startContext(audio, RECOVERY_TIMEOUT_MS);
+      } catch {
+        if (stopped) return;
+
+        discardContext();
+        interrupted();
+
+        return;
+      }
+
+      recovering = false;
+      // The sound can change again while the microphone reconnects.
+      void recover();
+    }
+
     node.port.onmessage = ({ data }: MessageEvent<Samples>): void => receive(data);
-    tracks.forEach((track) => track.addEventListener('ended', interrupted));
-    context.addEventListener('statechange', checkContext);
-    source.connect(node);
-    node.connect(context.destination);
+    node.connect(audio.destination);
+    connect(stream);
+    audio.addEventListener('statechange', recover);
+    void recover();
 
     return {
-      sampleRate: context.sampleRate,
+      sampleRate: audio.sampleRate,
       stop: (): void => {
-        context.removeEventListener('statechange', checkContext);
+        stopped = true;
+        audio.removeEventListener('statechange', recover);
         node.port.onmessage = null;
         node.port.close();
-        source.disconnect();
+        disconnect();
         node.disconnect();
-        tracks.forEach((track) => {
-          track.removeEventListener('ended', interrupted);
-          track.stop();
-        });
       },
     };
   };
 
-  return {
-    open,
-    wake,
-    close: (): void => {
-      void context.close().catch((): undefined => undefined);
-    },
-  };
+  // Audio processing must start during the tap that prepares the microphone.
+  prepareContext();
+
+  return { open, wake, close: discardContext };
 }
