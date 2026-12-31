@@ -43,18 +43,18 @@ Make a downloaded lesson available after the browser restarts without a network 
 
 ### Requirements
 
-- Cache the app shell while online. Cache recognition assets when an offline practice mode uses them.
+- Start caching the app shell, practice modes, and shared speech recognition assets when the application opens online.
 - Use the service worker to download the complete song file and store it with song metadata and cues in Cache Storage. Expose the lesson in Downloads after its files are stored.
 - Open saved lessons from Downloads when the API is unreachable. Show the saved cues in a collapsible subtitle list. Play the recording in Shadow and Repeat. Do not show a separate audio player.
 - Create a local Blob URL from the stored file for playback and seeking. Release the URL when the player no longer uses it.
 - Reuse a model version across lessons. Keep shared model assets available while a completed download references them.
-- Show **Ready offline** for playback only after the app shell, lesson metadata, cues, and recording are stored. Report interruption and allow retry.
+- Complete a new download and show **Ready offline** after the app shell, speech recognition assets, lesson metadata, cues, and recording are stored. Report interruption and allow retry.
 - Allow removal. Reconcile the download state against persisted files after reload or browser storage clearing.
 - Save practice progress separately from download state.
 
 ### Verification
 
-- Download a lesson, close the browser, enable airplane mode, and reopen the installed PWA on both target phones.
+- Download a lesson without opening any practice mode. Close the browser, enable airplane mode, and reopen the installed PWA on both target phones. Open Shadow and Repeat and Karaoke and confirm that speech recognition is ready.
 - Open the lesson, select a subtitle line, and verify that its phrase is ready to play in Shadow and Repeat.
 - Interrupt a download and retry it. Simulate a missing media file and verify that the app stops showing **Ready offline**.
 - Download two lessons, remove one, and verify that the other still opens offline. Repeat with a shared model once an offline practice mode uses it.

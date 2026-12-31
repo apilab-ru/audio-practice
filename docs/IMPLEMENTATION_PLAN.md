@@ -21,9 +21,8 @@ Reviewed on 2026-12-30.
 
 - The [catalog and offline playback](implementation/02-catalog-and-offline.md) are implemented. The [upload API, worker, and upload screens](implementation/04-uploads.md) are implemented.
 - The speech lab recognizes phrases on desktop. The project owner reports that it works on an Android phone. The iPhone is untested.
-- Shadow and Repeat slices 3A, 3B, and 3D are implemented. They pass in desktop Chromium and WebKit and are untested on phones. Practice needs a connection to load the speech model until slice 3C.
+- Shadow and Repeat slices 3A through 3D are implemented. The app prepares the shared speech model and the practice modes in the background. Real-device microphone and airplane-mode checks remain open.
 - [Karaoke](implementation/03-practice.md#4-karaoke) is implemented ahead of its release. It is untested on phones, with real singing, and for playback leakage.
-- Offline model installation is not started.
 - The CI workflow and Docker Compose files are written. Neither has run yet.
 
 ## Build order

@@ -15,6 +15,11 @@ const karaokePage = (): Promise<typeof import('../karaoke/pages/karaoke-page')> 
 const audioLab = (): Promise<typeof import('../audio-spike/components/audio-spike-page')> =>
   import('../audio-spike/components/audio-spike-page');
 
+/** Load lazy Vite source modules so the development worker can cache their URLs. */
+export async function loadDevelopmentRoutes(): Promise<void> {
+  await Promise.all([practicePage(), karaokePage(), uploadsPage(), audioLab()]);
+}
+
 /** Connect the catalog pages and the audio lab. */
 export function createAppRouter(history: RouterHistory = createWebHashHistory()): Router {
   return createRouter({

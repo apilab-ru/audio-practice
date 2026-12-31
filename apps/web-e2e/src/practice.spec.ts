@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { expect, test, type Page } from '@playwright/test';
 import { workspaceRoot } from '@nx/devkit';
+import { speechModelFiles } from './speech-model-fixture';
 
 const lesson = {
   songId: 'practice-example',
@@ -67,6 +68,10 @@ async function startServer(speech: SpokenText): Promise<{ server: Server; origin
       response.writeHead(200, { 'Content-Type': 'audio/mpeg' }).end(audio);
     } else if (path === '/speech-recognizer.js') {
       response.writeHead(200, { 'Content-Type': 'text/javascript' }).end(PREDICTABLE_RECOGNIZER);
+    } else if (Object.hasOwn(speechModelFiles, path)) {
+      response
+        .writeHead(200, { 'Content-Type': 'application/octet-stream' })
+        .end(speechModelFiles[path]);
     } else if (path === '/test/transcript') {
       response.writeHead(200, { 'Content-Type': 'text/plain' }).end(speech.heard);
     } else {
@@ -74,7 +79,11 @@ async function startServer(speech: SpokenText): Promise<{ server: Server; origin
 
       try {
         const data = await readFile(join(workspaceRoot, 'apps/web/dist', asset));
-        response.writeHead(200, { 'Content-Type': contentTypes[extname(asset)] }).end(data);
+        response
+          .writeHead(200, {
+            'Content-Type': contentTypes[extname(asset)] ?? 'application/octet-stream',
+          })
+          .end(data);
       } catch {
         response.writeHead(404).end();
       }

@@ -29,7 +29,7 @@ Practice always plays the saved copy of a lesson. This gives online and offline 
 
 - **3A. One phrase.** Play a cue, record until the learner presses **OK**, recognize the phrase, and show the word results. Offer retry, replay, and skip. Use a predictable recognizer in tests and the speech lab's recognizer in the app.
 - **3B. Progress.** Save attempts and the current cue in IndexedDB. Restore them after a reload.
-- **3C. Offline model.** Install the approved model version once and share it across lessons. Verify each file's checksum. Request persistent browser storage. Show practice as ready offline only when the lesson and the model are stored.
+- **3C. Offline model.** Cache the pinned model in the background when the application opens online and share it across lessons and modes. Verify each file's checksum when building the deployment image. Request persistent browser storage when saving a lesson. Complete a new lesson download only when the lesson and the shared model are stored.
 - **3D. Automatic finish.** Detect the end of the utterance from the microphone level. Keep **OK** available.
 
 ### Verification
