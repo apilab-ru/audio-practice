@@ -202,7 +202,10 @@ test('shows when a recording waits in the queue and when processing starts', asy
   );
 
   await page.goto('/#/uploads');
-  await expect(page.getByRole('status')).toHaveText('Waiting in the processing queue…');
+  // The page shows two loading states while the recordings load.
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Waiting in the processing queue…' }),
+  ).toBeVisible();
 
   status = 'processing';
   await expect(page.getByRole('status')).toHaveText('Checking audio and preparing subtitles…');
