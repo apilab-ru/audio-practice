@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
+import { formatSongDuration } from '../../../catalog/models/catalog-song';
 import { AppIcon } from '../../../shared/components/app-icon';
 import type { LessonSubtitlesProps } from './lesson-subtitles.models';
 
@@ -15,7 +16,7 @@ const currentNumber = computed(
 <template>
   <details class="practice-panel lesson-subtitles">
     <summary>
-      <span>
+      <span class="lesson-subtitles-summary">
         <span class="lesson-subtitles-title">Subtitles</span>
         <span v-if="currentNumber" class="lesson-subtitles-position">
           Stopped at phrase {{ currentNumber }} of {{ cues.length }}
@@ -24,7 +25,7 @@ const currentNumber = computed(
       <AppIcon name="chevron-down" />
     </summary>
     <ol aria-label="Phrases">
-      <li v-for="(cue, index) in cues" :key="cue.id">
+      <li v-for="cue in cues" :key="cue.id">
         <RouterLink
           :to="{
             name: 'practice',
@@ -38,12 +39,9 @@ const currentNumber = computed(
           }"
           :aria-current="cue.id === currentCueId ? 'true' : undefined"
         >
-          <span class="lesson-subtitles-number">{{ index + 1 }}</span>
+          <span class="lesson-subtitles-number">{{ formatSongDuration(cue.startMs) }}</span>
           <span class="lesson-subtitles-text">
             {{ cue.text }}
-            <span v-if="cue.id === currentCueId" class="lesson-subtitles-marker">
-              You stopped here
-            </span>
           </span>
         </RouterLink>
       </li>

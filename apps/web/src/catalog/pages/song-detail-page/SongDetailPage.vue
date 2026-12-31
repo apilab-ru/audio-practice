@@ -179,7 +179,7 @@ async function updateOfflineRecording(
 
 <template>
   <main class="practice-page song-detail">
-    <header class="song-detail-header">
+    <header class="song-detail-header" :class="{ 'song-detail-header-desktop': Boolean(song) }">
       <RouterLink
         class="practice-button song-detail-back"
         :to="backLink"
@@ -199,12 +199,11 @@ async function updateOfflineRecording(
           <p>
             {{ song.artist }}
             <template v-if="song.album">· {{ song.album }}</template>
+            · {{ formatSongDuration(song.durationMs) }}
           </p>
-          <p>
-            <template v-if="song.genres.length">
-              {{ song.genres.map(({ label }) => label).join(', ') }} ·
-            </template>
-            {{ formatSongDuration(song.durationMs) }}
+          <p class="song-detail-meta-mobile">
+            <template v-if="song.cueCount">{{ song.cueCount }} timed phrases · </template>
+            English
           </p>
         </div>
       </div>
@@ -219,29 +218,6 @@ async function updateOfflineRecording(
         </li>
       </ul>
 
-      <ReleaseInformation
-        v-if="detail?.enrichment"
-        class="practice-panel song-detail-release"
-        :release="detail.enrichment"
-      />
-
-      <div v-if="saved?.ready" class="song-detail-modes">
-        <RouterLink
-          class="practice-button practice-button-primary"
-          :to="{ name: 'practice', params: { songId }, query: route.query }"
-        >
-          <AppIcon name="audio-lines" />
-          Shadow and Repeat
-        </RouterLink>
-        <RouterLink
-          class="practice-button"
-          :to="{ name: 'karaoke', params: { songId }, query: route.query }"
-        >
-          <AppIcon name="mic" />
-          Karaoke
-        </RouterLink>
-      </div>
-
       <OfflineRecording
         v-if="!catalogPreviewEnabled"
         :saved="saved"
@@ -255,12 +231,55 @@ async function updateOfflineRecording(
         <h2>Offline download</h2>
         <p>The recording and downloads are unavailable for this preview song.</p>
       </section>
+
+      <ReleaseInformation
+        v-if="detail?.enrichment"
+        class="practice-panel song-detail-release"
+        :release="detail.enrichment"
+      />
+
       <LessonSubtitles
         v-if="saved?.ready"
+        open
         :song-id="songId"
         :cues="saved.lesson.cues"
         :current-cue-id="currentCueId"
       />
+
+      <div v-if="saved?.ready" class="song-detail-modes">
+        <RouterLink
+          class="practice-button practice-button-primary song-detail-primary-mode"
+          :to="{ name: 'practice', params: { songId }, query: route.query }"
+        >
+          <AppIcon name="audio-lines" />
+          Shadow and Repeat
+        </RouterLink>
+        <RouterLink
+          class="practice-button song-detail-back-bottom"
+          :to="backLink"
+          :aria-label="fromDownloads ? 'Back to downloads' : 'Back to catalog'"
+        >
+          <AppIcon name="arrow-left" />
+          Back
+        </RouterLink>
+        <RouterLink
+          class="practice-button"
+          :to="{ name: 'karaoke', params: { songId }, query: route.query }"
+        >
+          <AppIcon name="mic" />
+          Karaoke
+        </RouterLink>
+      </div>
+      <div v-else class="song-detail-modes song-detail-modes-single">
+        <RouterLink
+          class="practice-button song-detail-back-bottom"
+          :to="backLink"
+          :aria-label="fromDownloads ? 'Back to downloads' : 'Back to catalog'"
+        >
+          <AppIcon name="arrow-left" />
+          Back
+        </RouterLink>
+      </div>
     </template>
     <LoadingSkeleton
       v-else-if="status === 'loading'"
