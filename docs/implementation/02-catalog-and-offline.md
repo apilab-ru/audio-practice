@@ -11,6 +11,8 @@ Serve prepared lessons through the same public contract that published uploads w
 - Seed a few prepared songs with stable IDs, metadata, one audio file per song, and timed cues.
 - Search titles and artists. Filter by album and by stable genre key. Show the genre label.
 - Include a cover URL in the online song summary when available.
+- Give a prepared song a cover URL only when its manifest gives one. Give each uploaded song a cover URL and search for the art when it is requested.
+- Do not request art for a song without a cover URL, online or in a saved lesson. Show the placeholder at once.
 - Capitalize the first letter of titles and artists in downloaded lessons, including ones saved earlier.
 - Show downloaded lessons with the same row as the catalog: cover, title, artist, and duration. Mark incomplete downloads. Save the cover when available and show a placeholder otherwise.
 - Return song metadata, the media descriptor, and ordered cues from the song detail route.

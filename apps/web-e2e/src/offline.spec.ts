@@ -14,7 +14,7 @@ const lesson = {
   album: null,
   genres: [],
   durationMs: 6000,
-  coverUrl: null,
+  coverUrl: '/songs/offline-example/cover/',
   media: { kind: 'audio', contentType: 'audio/mpeg', url: '/songs/offline-example/media/' },
   cues: [{ id: '1', startMs: 0, endMs: 3000, text: 'Practice this phrase.' }],
 };
@@ -127,7 +127,6 @@ test('prepares both practice modes before the first offline session', async ({ c
       )
       .toBe(192);
     await reopened.getByRole('link', { name: /Offline recording/ }).click();
-    await reopened.getByText('Subtitles').click();
     await reopened.getByRole('link', { name: 'Practice this phrase.' }).click();
     await expect(reopened.getByRole('button', { name: 'Listen and repeat' })).toBeEnabled();
 
@@ -171,6 +170,53 @@ test('prepares both practice modes before the first offline session', async ({ c
   } finally {
     finishModelDownload();
     await context.setOffline(false);
+    server.close();
+  }
+});
+
+test('never requests a cover for a song without one', async ({ page }) => {
+  const audio = await readFile(join(workspaceRoot, 'apps/api/demo/morning-train.mp3'));
+  let coverRequests = 0;
+  const server = createServer(async (request, response): Promise<void> => {
+    const path = new URL(request.url ?? '/', 'http://localhost').pathname;
+
+    if (path === '/api/songs/offline-example') {
+      response
+        .writeHead(200, { 'Content-Type': 'application/json' })
+        .end(JSON.stringify({ ...lesson, coverUrl: null }));
+
+      return;
+    }
+
+    if (path === '/api/songs/offline-example/media/') {
+      response.writeHead(200, { 'Content-Type': 'audio/mpeg' }).end(audio);
+
+      return;
+    }
+
+    if (path === '/api/songs/offline-example/cover/') coverRequests++;
+
+    if (Object.hasOwn(speechModelFiles, path)) {
+      response.writeHead(200).end(speechModelFiles[path]);
+
+      return;
+    }
+
+    void serveAsset(path, response);
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  try {
+    await page.goto(`${origin}/#/songs/offline-example`);
+    await page.getByRole('button', { name: 'Download for offline' }).click();
+    await expect(page.getByRole('status')).toHaveText('Ready offline');
+    await page.goto(`${origin}/#/downloads`);
+    await expect(page.getByRole('link', { name: /Offline recording/ })).toBeVisible();
+    await expect(page.locator('.song-cover img')).toHaveCount(0);
+    expect(coverRequests).toBe(0);
+  } finally {
     server.close();
   }
 });

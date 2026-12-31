@@ -6,7 +6,10 @@ export type LessonCue = ApiSubtitleCue;
 export type OfflineLesson = Pick<
   ApiSongDetail,
   'songId' | 'title' | 'artist' | 'album' | 'genres' | 'durationMs' | 'cues'
->;
+> & {
+  /** Missing in lessons saved by earlier versions. */
+  coverUrl?: string | null;
+};
 
 export interface SavedLesson {
   lesson: OfflineLesson;
@@ -16,7 +19,9 @@ export interface SavedLesson {
 
 /** Present a saved lesson like a catalog song, including its cover address. */
 export function fromSavedLesson(lesson: OfflineLesson): CatalogSong {
-  const coverUrl = `/songs/${encodeURIComponent(lesson.songId)}/cover/`;
+  // A null address means that the song has no cover, so do not request one.
+  const coverUrl =
+    lesson.coverUrl === null ? null : `/songs/${encodeURIComponent(lesson.songId)}/cover/`;
 
   return fromApiSong({ ...lesson, coverUrl });
 }

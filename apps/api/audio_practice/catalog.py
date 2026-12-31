@@ -20,7 +20,7 @@ from .contracts import (
     SongSummary,
     SubtitleCue,
 )
-from .models import Genre, Song, Subtitles
+from .models import Genre, Song, Subtitles, UserUpload
 
 NOT_FOUND = {404: {"model": CatalogError}}
 
@@ -53,7 +53,26 @@ def cover_albums(song: Song) -> list[Optional[str]]:
     return [song.album, enrichment.album if enrichment else None, song.title]
 
 
-def summarize(song: Song, labels: dict[str, GenreLabel]) -> SongSummary:
+def uploaded_ids(session: Session, songs: list[Song]) -> set[str]:
+    ids = [song.id for song in songs]
+    return set(
+        session.scalars(
+            select(UserUpload.song_id).where(UserUpload.song_id.in_(ids))
+        )
+    )
+
+
+def cover_address(song: Song, uploaded: bool) -> Optional[str]:
+    if song.cover_url:
+        return song.cover_url
+
+    # A prepared song has no art, so there is nothing to search for.
+    return f"/songs/{quote(song.id, safe='')}/cover/" if uploaded else None
+
+
+def summarize(
+    song: Song, labels: dict[str, GenreLabel], uploaded: bool
+) -> SongSummary:
     return SongSummary(
         song_id=song.id,
         title=song.title,
@@ -61,7 +80,7 @@ def summarize(song: Song, labels: dict[str, GenreLabel]) -> SongSummary:
         album=song.album,
         genres=[labels[key] for key in song.genres_keys if key in labels],
         duration_ms=song.duration_ms,
-        cover_url=song.cover_url or f"/songs/{quote(song.id, safe='')}/cover/",
+        cover_url=cover_address(song, uploaded),
         enrichment=current_enrichment(song),
     )
 
@@ -107,7 +126,8 @@ def catalog_router(sessions: sessionmaker, media_root: Path) -> APIRouter:
         with sessions() as session:
             songs = list(session.scalars(query.order_by(Song.title, Song.id)))
             labels = genre_labels(session, songs)
-            return [summarize(song, labels) for song in songs]
+            uploaded = uploaded_ids(session, songs)
+            return [summarize(song, labels, song.id in uploaded) for song in songs]
 
     @router.get("/songs/{songId}", operation_id="getSong", responses=NOT_FOUND)
     def get_song(songId: str, response: Response) -> SongDetail:
@@ -123,8 +143,13 @@ def catalog_router(sessions: sessionmaker, media_root: Path) -> APIRouter:
             if subtitles is None:
                 raise HTTPException(404, "Song unavailable")
 
+            summary = summarize(
+                song,
+                genre_labels(session, [song]),
+                song.id in uploaded_ids(session, [song]),
+            )
             return SongDetail(
-                **summarize(song, genre_labels(session, [song])).model_dump(),
+                **summary.model_dump(),
                 media=SongMedia(
                     kind=song.media_kind,
                     content_type=song.media_content_type,
@@ -142,7 +167,9 @@ def catalog_router(sessions: sessionmaker, media_root: Path) -> APIRouter:
     def song_cover(songId: str) -> Response:
         with sessions() as session:
             song = session.scalar(published_songs().where(Song.id == songId))
-            if song is None:
+            if song is None or not cover_address(
+                song, song.id in uploaded_ids(session, [song])
+            ):
                 raise HTTPException(404, "Cover unavailable")
 
             media_key, artist = song.media_key, song.artist
