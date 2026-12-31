@@ -33,6 +33,15 @@ body:has(.practice-page) {
     line-height: 1.25;
     font-weight: 750;
   }
+
+  @media (min-width: 900px) {
+    body:has(.app-navigation) & {
+      width: min(100% - 13.5rem, 56rem);
+      margin-inline-start: calc(13.5rem + max(0px, (100% - 13.5rem - 56rem) / 2));
+      margin-inline-end: auto;
+      padding: 2rem 2.5rem;
+    }
+  }
 }
 
 .practice-page :focus-visible,

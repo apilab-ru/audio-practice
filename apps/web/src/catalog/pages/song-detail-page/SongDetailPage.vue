@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { isCatalogPreviewEnabled } from '../../../shared/api/catalog-config';
 import { AppIcon } from '../../../shared/components/app-icon';
@@ -118,6 +118,22 @@ async function followUploadSave(
   if (save && !signal.aborted) await updateOfflineRecording(() => save);
 }
 
+/** Handle the Escape shortcut to return to the previous screen. */
+function handleKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Escape') return;
+
+  event.preventDefault();
+  void router.push(backLink.value);
+}
+
+onMounted((): void => {
+  window.addEventListener('keydown', handleKeydown);
+});
+
+onBeforeUnmount((): void => {
+  window.removeEventListener('keydown', handleKeydown);
+});
+
 /** Save the lesson to the device through the service worker. */
 function downloadRecording(): void {
   void updateOfflineRecording(saveLesson);
@@ -168,6 +184,7 @@ async function updateOfflineRecording(
         :aria-label="fromDownloads ? 'Back to downloads' : 'Back to catalog'"
       >
         <AppIcon name="arrow-left" />
+        <kbd class="song-detail-key" aria-hidden="true">Esc</kbd>
       </RouterLink>
       <h1>Song details</h1>
     </header>

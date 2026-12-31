@@ -34,7 +34,15 @@ function showCurrentCue(): void {
     <ol aria-label="Phrases">
       <li v-for="(cue, index) in cues" :key="cue.id">
         <RouterLink
-          :to="{ name: 'practice', params: { songId }, query: { ...route.query, cue: cue.id } }"
+          :to="{
+            name: 'practice',
+            params: { songId },
+            query: {
+              ...route.query,
+              ...(route.name === 'downloads' ? { returnTo: 'downloads' } : {}),
+              cue: cue.id,
+            },
+          }"
           :aria-current="cue.id === currentCueId ? 'true' : undefined"
         >
           <span class="lesson-subtitles-number">{{ index + 1 }}</span>

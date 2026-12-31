@@ -38,6 +38,10 @@ body:has(.karaoke) {
 .karaoke-back {
   min-width: 2.625rem;
   padding-inline: 0.5rem;
+
+  @media (min-width: 900px) {
+    padding-inline: 0.75rem;
+  }
 }
 
 .karaoke-missing {
@@ -93,5 +97,23 @@ body:has(.karaoke) {
   & .practice-button {
     flex: 1;
     min-height: 3rem;
+  }
+}
+
+.karaoke-key {
+  display: none;
+
+  @media (min-width: 900px) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid currentColor;
+    border-radius: 0.3rem;
+    padding: 0.05rem 0.35rem;
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.3;
+    opacity: 0.75;
   }
 }

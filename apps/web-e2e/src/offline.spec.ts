@@ -98,6 +98,7 @@ test('retries an interrupted save, opens the phrase offline, then removes the lo
       .poll(() =>
         reopened
           .locator('.song-cover img')
+          .first()
           .evaluate((image) => (image as HTMLImageElement).naturalWidth),
       )
       .toBe(192);
@@ -123,7 +124,7 @@ test('retries an interrupted save, opens the phrase offline, then removes the lo
     });
     await reopened.getByRole('link', { name: 'Back to song' }).click();
     await reopened.getByRole('link', { name: 'Back to downloads' }).click();
-    await expect(reopened.getByText('Download incomplete')).toBeVisible();
+    await expect(reopened.getByText('Download incomplete').first()).toBeVisible();
     await reopened.getByRole('link', { name: /Offline recording/ }).click();
     await expect(reopened.getByRole('button', { name: 'Retry download' })).toBeVisible();
     await reopened.getByRole('button', { name: 'Remove download' }).click();

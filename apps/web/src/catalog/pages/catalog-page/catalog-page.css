@@ -9,6 +9,10 @@
   margin-bottom: 1.625rem;
   font-size: clamp(1.25rem, 5.5vw, 1.5rem);
   font-weight: 750;
+
+  @media (min-width: 900px) {
+    display: none;
+  }
 }
 
 .catalog-brand-icon {
