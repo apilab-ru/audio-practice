@@ -1,21 +1,16 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref, watch } from 'vue';
-import type { OfflineLesson } from '../../../offline/models/offline-lesson';
 import { SpokenPhrase } from '../../../practice/components/spoken-phrase';
-import type { WordResult } from '../../../practice/models/word-match';
+import type { KaraokeLyricsProps, LinePlace } from './karaoke-lyrics.models';
 
 const FOCUS_HEIGHT = 0.36;
 
-const props = defineProps<{
-  cues: OfflineLesson['cues'];
-  words: Record<number, WordResult[]>;
-  activeIndex: number;
-}>();
+const props = defineProps<KaraokeLyricsProps>();
 
 const stage = ref<HTMLElement>();
 
 /** Describe how far a line is from the active one. */
-function describePlace(index: number): 'past' | 'active' | 'next' | 'later' {
+function describePlace(index: number): LinePlace {
   if (index < props.activeIndex) return 'past';
 
   if (index === props.activeIndex) return 'active';

@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { AppIcon } from '../../../shared/components/app-icon';
+import { LoadingSkeleton } from '../../../shared/components/loading-skeleton';
 import { KaraokeLyrics } from '../../components/karaoke-lyrics';
 import { KaraokeResults } from '../../components/karaoke-results';
+import { SongPosition } from '../../components/song-position';
 import { useKaraoke, type KaraokePhase } from '../../composables/use-karaoke';
 
 const PRIMARY_LABELS: Record<KaraokePhase, string> = {
@@ -16,8 +18,18 @@ const PRIMARY_LABELS: Record<KaraokePhase, string> = {
 };
 
 const route = useRoute();
+const router = useRouter();
 const songId = String(route.params.songId ?? '');
-const songLink = computed(() => ({ name: 'song', params: { songId }, query: route.query }));
+const fromDownloadsPage = computed(() => route.query.returnTo === 'downloads');
+const backLink = computed(() => {
+  if (fromDownloadsPage.value) return { name: 'downloads', query: { song: songId } };
+
+  if (route.query.returnTo === 'catalog') {
+    return { name: 'catalog', query: { ...route.query, returnTo: undefined } };
+  }
+
+  return { name: 'song', params: { songId }, query: route.query };
+});
 const page = ref<HTMLElement>();
 const player = ref<HTMLAudioElement>();
 const {
@@ -36,6 +48,7 @@ const {
   sing,
   pause,
   finish,
+  seek,
 } = useKaraoke(songId, player);
 
 const primaryEnabled = computed(
@@ -58,6 +71,35 @@ function followPlayer(): void {
   if (player.value?.paused && !player.value.ended && phase.value === 'singing') pause();
 }
 
+/** Handle desktop keyboard shortcuts for navigation and playback. */
+function handleKeydown(event: KeyboardEvent): void {
+  const target = event.target as HTMLElement | null;
+
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    void router.push(backLink.value);
+
+    return;
+  }
+
+  if (target?.closest('input:not([type="range"]), textarea, select, button, a')) return;
+
+  if (event.code === 'Space') {
+    if (!primaryEnabled.value) return;
+
+    event.preventDefault();
+    pressPrimary();
+  }
+}
+
+onMounted((): void => {
+  window.addEventListener('keydown', handleKeydown);
+});
+
+onBeforeUnmount((): void => {
+  window.removeEventListener('keydown', handleKeydown);
+});
+
 // The result replaces the lyrics. Move focus there so that it is read first.
 watch(phase, async (current): Promise<void> => {
   if (current !== 'result') return;
@@ -71,8 +113,13 @@ watch(phase, async (current): Promise<void> => {
 <template>
   <main ref="page" class="practice-page karaoke" :data-phase="phase">
     <header class="karaoke-header">
-      <RouterLink class="practice-button karaoke-back" :to="songLink" aria-label="Back to song">
+      <RouterLink
+        class="practice-button karaoke-back"
+        :to="backLink"
+        :aria-label="fromDownloadsPage ? 'Back to downloads' : 'Back to song'"
+      >
         <AppIcon name="arrow-left" />
+        <kbd class="karaoke-key" aria-hidden="true">Esc</kbd>
       </RouterLink>
       <div>
         <h1>Karaoke</h1>
@@ -80,10 +127,15 @@ watch(phase, async (current): Promise<void> => {
       </div>
     </header>
 
-    <p v-if="lessonState === 'loading'" class="practice-panel" role="status">Opening song…</p>
+    <LoadingSkeleton
+      v-if="lessonState === 'loading'"
+      class="practice-panel"
+      layout="lyrics"
+      label="Opening song…"
+    />
     <div v-else-if="lessonState === 'missing'" class="practice-panel karaoke-missing">
       <p>Download this song before you sing.</p>
-      <RouterLink class="practice-button" :to="songLink">Open song details</RouterLink>
+      <RouterLink class="practice-button" :to="backLink">Open song details</RouterLink>
     </div>
 
     <template v-else-if="lesson">
@@ -108,7 +160,12 @@ watch(phase, async (current): Promise<void> => {
         <p v-if="phase === 'ready'">
           Use headphones. Without them the microphone also hears the singer.
         </p>
-        <p v-if="recognizerState === 'loading'" role="status">Getting speech recognition ready…</p>
+        <LoadingSkeleton
+          v-if="recognizerState === 'loading'"
+          class="karaoke-loading"
+          layout="line"
+          label="Getting speech recognition ready…"
+        />
         <template v-else-if="recognizerState === 'failed'">
           <p role="alert">Speech recognition could not be loaded. Check your connection.</p>
           <button class="practice-button" type="button" @click="prepareRecognizer">
@@ -116,12 +173,13 @@ watch(phase, async (current): Promise<void> => {
           </button>
         </template>
 
-        <progress
+        <SongPosition
           v-if="phase !== 'ready' && phase !== 'result'"
-          aria-label="Song position"
-          :value="positionMs"
-          :max="lesson.durationMs"
-        ></progress>
+          :position-ms="positionMs"
+          :duration-ms="lesson.durationMs"
+          :disabled="!canFinish"
+          @seek="seek"
+        />
         <div class="karaoke-actions" role="group" aria-label="Karaoke controls">
           <button
             class="practice-button practice-button-primary"
@@ -130,7 +188,8 @@ watch(phase, async (current): Promise<void> => {
             @click="pressPrimary"
           >
             <AppIcon v-if="phase === 'ready'" name="mic" />
-            {{ PRIMARY_LABELS[phase] }}
+            <span>{{ PRIMARY_LABELS[phase] }}</span>
+            <kbd class="karaoke-key" aria-hidden="true">Space</kbd>
           </button>
           <button v-if="canFinish" class="practice-button" type="button" @click="finish">
             Finish

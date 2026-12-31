@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { AppIcon } from '../../../shared/components/app-icon';
+import { AppNavigation } from '../../../shared/components/app-navigation';
+import { LoadingSkeleton } from '../../../shared/components/loading-skeleton';
 import { SpokenPhrase } from '../../components/spoken-phrase';
 import { WordResults } from '../../components/word-results';
 import { useShadowPractice, type PracticePhase } from '../../composables/use-shadow-practice';
@@ -21,7 +23,17 @@ const route = useRoute();
 const router = useRouter();
 const songId = String(route.params.songId ?? '');
 const requestedCueId = route.query.cue ? String(route.query.cue) : undefined;
+const fromDownloadsPage = computed(() => route.query.returnTo === 'downloads');
 const songLink = computed(() => ({ name: 'song', params: { songId }, query: route.query }));
+const backLink = computed(() => {
+  if (fromDownloadsPage.value) return { name: 'downloads', query: { song: songId } };
+
+  if (route.query.returnTo === 'catalog') {
+    return { name: 'catalog', query: { ...route.query, returnTo: undefined, cue: undefined } };
+  }
+
+  return songLink.value;
+});
 const player = ref<HTMLAudioElement>();
 const actions = ref<HTMLElement>();
 const {
@@ -65,9 +77,42 @@ function pressPrimary(): void {
   }
 }
 
+/** Handle desktop keyboard shortcuts for practice actions. */
+function handleKeydown(event: KeyboardEvent): void {
+  const target = event.target as HTMLElement | null;
+
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    void router.push(backLink.value);
+
+    return;
+  }
+
+  if (target?.closest('input, textarea, select')) return;
+
+  if (event.code === 'Space' && !target?.closest('button, a')) {
+    if (!primaryEnabled.value) return;
+
+    event.preventDefault();
+    pressPrimary();
+  } else if ((event.key === 'r' || event.key === 'R') && canStart.value) {
+    event.preventDefault();
+    void practice(true);
+  } else if (event.key === 'ArrowRight' && !isLastCue.value) {
+    event.preventDefault();
+    openCue(cueIndex.value + 1);
+  }
+}
+
 // The address names a phrase only for opening it. A reload then returns to the latest phrase.
 onMounted((): void => {
   if (requestedCueId) void router.replace({ query: { ...route.query, cue: undefined } });
+
+  window.addEventListener('keydown', handleKeydown);
+});
+
+onBeforeUnmount((): void => {
+  window.removeEventListener('keydown', handleKeydown);
 });
 
 // The pressed button can disappear. Move focus to the next action so that keyboard use continues.
@@ -86,10 +131,11 @@ watch(phase, async (): Promise<void> => {
     <header class="shadow-practice-header">
       <RouterLink
         class="practice-button shadow-practice-back"
-        :to="songLink"
-        aria-label="Back to song"
+        :to="backLink"
+        :aria-label="fromDownloadsPage ? 'Back to downloads' : 'Back to song'"
       >
         <AppIcon name="arrow-left" />
+        <kbd class="shadow-practice-key" aria-hidden="true">Esc</kbd>
       </RouterLink>
       <div>
         <h1>Shadow and Repeat</h1>
@@ -97,7 +143,12 @@ watch(phase, async (): Promise<void> => {
       </div>
     </header>
 
-    <p v-if="lessonState === 'loading'" class="practice-panel" role="status">Opening lesson…</p>
+    <LoadingSkeleton
+      v-if="lessonState === 'loading'"
+      class="practice-panel"
+      layout="panel"
+      label="Opening lesson…"
+    />
     <div v-else-if="lessonState === 'missing'" class="practice-panel shadow-practice-panel">
       <p>Download this lesson before you practice.</p>
       <RouterLink class="practice-button" :to="songLink">Open song details</RouterLink>
@@ -106,73 +157,99 @@ watch(phase, async (): Promise<void> => {
     <template v-else-if="cue">
       <audio ref="player" :src="audioUrl" preload="auto"></audio>
 
-      <section class="practice-panel shadow-practice-panel" aria-labelledby="phrase-heading">
-        <h2 id="phrase-heading">Phrase {{ cueIndex + 1 }} of {{ cues.length }}</h2>
-        <SpokenPhrase :text="cue.text" :words="spokenWords" />
-        <p class="shadow-practice-status" role="status">{{ STATUS[phase] }}</p>
-        <p v-if="problem" role="alert">{{ problem }}</p>
+      <div class="shadow-practice-card">
+        <section
+          class="practice-panel shadow-practice-panel"
+          :class="{ 'shadow-practice-panel-result': latestAttempt && phase === 'result' }"
+          aria-labelledby="phrase-heading"
+        >
+          <div class="shadow-practice-progress-block">
+            <h2 id="phrase-heading">Phrase {{ cueIndex + 1 }} of {{ cues.length }}</h2>
+            <div class="shadow-practice-progress" aria-hidden="true">
+              <span :style="{ width: `${((cueIndex + 1) / cues.length) * 100}%` }" />
+            </div>
+          </div>
+          <div class="shadow-practice-body">
+            <SpokenPhrase :text="cue.text" :words="spokenWords" />
+            <p class="shadow-practice-status" role="status">{{ STATUS[phase] }}</p>
+            <p v-if="problem" role="alert">{{ problem }}</p>
 
-        <p v-if="recognizerState === 'loading'">Getting speech recognition ready…</p>
-        <template v-else-if="recognizerState === 'failed'">
-          <p role="alert">Speech recognition could not be loaded. Check your connection.</p>
-          <button class="practice-button" type="button" @click="prepareRecognizer">
-            Load speech recognition
-          </button>
-        </template>
-      </section>
+            <LoadingSkeleton
+              v-if="recognizerState === 'loading'"
+              layout="line"
+              label="Getting speech recognition ready…"
+            />
+            <template v-else-if="recognizerState === 'failed'">
+              <p role="alert">Speech recognition could not be loaded. Check your connection.</p>
+              <button class="practice-button" type="button" @click="prepareRecognizer">
+                Load speech recognition
+              </button>
+            </template>
+          </div>
+        </section>
 
-      <section
-        v-if="latestAttempt && phase === 'result'"
-        class="practice-panel shadow-practice-panel"
-        aria-labelledby="result-heading"
-      >
-        <h2 id="result-heading">Word matching</h2>
-        <WordResults :words="latestAttempt.words" />
-        <p class="shadow-practice-note">
-          Attempts for this phrase: {{ cueAttempts.length }}. Recognition can mishear words.
+        <section
+          v-if="latestAttempt && phase === 'result'"
+          class="practice-panel shadow-practice-panel shadow-practice-result"
+          aria-labelledby="result-heading"
+        >
+          <h2 id="result-heading">Word matching</h2>
+          <WordResults :words="latestAttempt.words" />
+          <p class="shadow-practice-note">
+            Attempts for this phrase: {{ cueAttempts.length }}. Recognition can mishear words.
+          </p>
+        </section>
+
+        <p v-if="!progressSaved" class="practice-panel" role="alert">
+          Progress is not being saved in this browser.
         </p>
-      </section>
 
-      <p v-if="!progressSaved" class="practice-panel" role="alert">
-        Progress is not being saved in this browser.
-      </p>
-
-      <div
-        ref="actions"
-        class="shadow-practice-actions"
-        role="group"
-        aria-label="Practice controls"
-      >
-        <button
-          class="practice-button practice-button-primary shadow-practice-primary"
-          type="button"
-          :disabled="!primaryEnabled"
-          @click="pressPrimary"
+        <div
+          ref="actions"
+          class="shadow-practice-actions"
+          role="group"
+          aria-label="Practice controls"
         >
-          {{ primaryLabel }}
-        </button>
-        <button class="practice-button" type="button" :disabled="!canStart" @click="practice(true)">
-          Replay phrase
-        </button>
-        <button
-          v-if="!isLastCue"
-          class="practice-button"
-          type="button"
-          @click="openCue(cueIndex + 1)"
-        >
-          {{ phase === 'result' ? 'Next phrase' : 'Skip' }}
-        </button>
-        <button
-          v-else-if="cues.length > 1"
-          class="practice-button"
-          type="button"
-          @click="openCue(0)"
-        >
-          Start over
-        </button>
+          <button
+            class="practice-button practice-button-primary shadow-practice-primary"
+            type="button"
+            :disabled="!primaryEnabled"
+            @click="pressPrimary"
+          >
+            <span>{{ primaryLabel }}</span>
+            <kbd class="shadow-practice-key" aria-hidden="true">Space</kbd>
+          </button>
+          <button
+            class="practice-button"
+            type="button"
+            :disabled="!canStart"
+            @click="practice(true)"
+          >
+            <span>Replay phrase</span>
+            <kbd class="shadow-practice-key" aria-hidden="true">R</kbd>
+          </button>
+          <button
+            v-if="!isLastCue"
+            class="practice-button"
+            type="button"
+            @click="openCue(cueIndex + 1)"
+          >
+            <span>{{ phase === 'result' ? 'Next phrase' : 'Skip' }}</span>
+            <kbd class="shadow-practice-key" aria-hidden="true">→</kbd>
+          </button>
+          <button
+            v-else-if="cues.length > 1"
+            class="practice-button"
+            type="button"
+            @click="openCue(0)"
+          >
+            Start over
+          </button>
+        </div>
       </div>
     </template>
   </main>
+  <AppNavigation class="shadow-practice-nav" />
 </template>
 
 <style src="./practice-page.css"></style>

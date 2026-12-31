@@ -2,6 +2,8 @@
   position: fixed;
   inset-inline: 0;
   bottom: 0;
+  z-index: 10;
+  view-transition-name: app-navigation;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   width: min(100%, var(--practice-page-width));
@@ -29,5 +31,88 @@
 
   & button:disabled {
     opacity: 0.67;
+  }
+
+  @media (min-width: 900px) {
+    inset-block: 0;
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    width: 13.5rem;
+    margin-inline: 0;
+    padding: 1.25rem 0.85rem;
+    border-top: 0;
+    border-right: 1px solid var(--practice-border);
+    background: var(--practice-bg);
+
+    & a,
+    & button {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      justify-content: flex-start;
+      border-radius: 0.65rem;
+      padding: 0.6rem 0.75rem;
+      color: var(--practice-ink);
+      font-size: 0.94rem;
+      font-weight: 550;
+
+      &:hover {
+        background: color-mix(in srgb, var(--practice-tint), transparent 45%);
+      }
+    }
+
+    & [aria-current='page'] {
+      background: var(--practice-tint);
+      color: var(--practice-accent);
+      font-weight: 650;
+    }
+  }
+}
+
+.app-navigation-brand {
+  display: none;
+
+  @media (min-width: 900px) {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-bottom: 1.15rem;
+    padding-inline: 0.25rem;
+  }
+}
+
+.app-navigation-brand-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.6rem;
+  background: var(--practice-accent);
+  color: var(--practice-surface);
+
+  & .app-icon {
+    --icon-size: 1.15rem;
+  }
+}
+
+.app-navigation-brand-name {
+  font-size: 1rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--practice-ink);
+  white-space: nowrap;
+}
+
+.app-navigation-footer {
+  display: none;
+
+  @media (min-width: 900px) {
+    display: grid;
+    margin-top: auto;
+    padding-top: 1rem;
   }
 }

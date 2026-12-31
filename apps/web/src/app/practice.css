@@ -8,6 +8,7 @@
   --practice-accent: #147158;
   --practice-tint: #e2f2e9;
   --practice-error: #9a3412;
+  --song-row-gap: 0.25rem;
 }
 
 body:has(.practice-page) {
@@ -32,6 +33,15 @@ body:has(.practice-page) {
     font-size: 1.06rem;
     line-height: 1.25;
     font-weight: 750;
+  }
+
+  @media (min-width: 900px) {
+    body:has(.app-navigation) & {
+      width: min(100% - 13.5rem, 56rem);
+      margin-inline-start: calc(13.5rem + max(0px, (100% - 13.5rem - 56rem) / 2));
+      margin-inline-end: auto;
+      padding: 2rem 2.5rem;
+    }
   }
 }
 
@@ -80,5 +90,19 @@ body:has(.practice-page) {
 
   &:disabled {
     opacity: 0.55;
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

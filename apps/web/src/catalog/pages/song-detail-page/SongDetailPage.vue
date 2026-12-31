@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { isCatalogPreviewEnabled } from '../../../shared/api/catalog-config';
+import type { LoadStatus } from '../../../shared/models/load-status';
 import { AppIcon } from '../../../shared/components/app-icon';
+import { LoadingSkeleton } from '../../../shared/components/loading-skeleton';
 import { getCatalogSong, type ApiSongDetail } from '../../api/catalog-client';
 import {
   findRunningSave,
@@ -37,7 +39,7 @@ const detail = ref<ApiSongDetail>();
 const saved = ref<SavedLesson>();
 const downloadBusy = ref(false);
 const downloadError = ref('');
-const status = ref<'loading' | 'failed' | 'loaded'>('loaded');
+const status = ref<LoadStatus>('loaded');
 const attempt = ref(0);
 const song = computed(() => {
   if (catalogPreviewEnabled) return previewCatalog.find(({ id }) => id === songId.value);
@@ -118,6 +120,22 @@ async function followUploadSave(
   if (save && !signal.aborted) await updateOfflineRecording(() => save);
 }
 
+/** Handle the Escape shortcut to return to the previous screen. */
+function handleKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Escape') return;
+
+  event.preventDefault();
+  void router.push(backLink.value);
+}
+
+onMounted((): void => {
+  window.addEventListener('keydown', handleKeydown);
+});
+
+onBeforeUnmount((): void => {
+  window.removeEventListener('keydown', handleKeydown);
+});
+
 /** Save the lesson to the device through the service worker. */
 function downloadRecording(): void {
   void updateOfflineRecording(saveLesson);
@@ -161,13 +179,14 @@ async function updateOfflineRecording(
 
 <template>
   <main class="practice-page song-detail">
-    <header class="song-detail-header">
+    <header class="song-detail-header" :class="{ 'song-detail-header-desktop': Boolean(song) }">
       <RouterLink
         class="practice-button song-detail-back"
         :to="backLink"
         :aria-label="fromDownloads ? 'Back to downloads' : 'Back to catalog'"
       >
         <AppIcon name="arrow-left" />
+        <kbd class="song-detail-key" aria-hidden="true">Esc</kbd>
       </RouterLink>
       <h1>Song details</h1>
     </header>
@@ -180,12 +199,11 @@ async function updateOfflineRecording(
           <p>
             {{ song.artist }}
             <template v-if="song.album">· {{ song.album }}</template>
+            · {{ formatSongDuration(song.durationMs) }}
           </p>
-          <p>
-            <template v-if="song.genres.length">
-              {{ song.genres.map(({ label }) => label).join(', ') }} ·
-            </template>
-            {{ formatSongDuration(song.durationMs) }}
+          <p class="song-detail-meta-mobile">
+            <template v-if="song.cueCount">{{ song.cueCount }} timed phrases · </template>
+            English
           </p>
         </div>
       </div>
@@ -200,29 +218,6 @@ async function updateOfflineRecording(
         </li>
       </ul>
 
-      <ReleaseInformation
-        v-if="detail?.enrichment"
-        class="practice-panel song-detail-release"
-        :release="detail.enrichment"
-      />
-
-      <div v-if="saved?.ready" class="song-detail-modes">
-        <RouterLink
-          class="practice-button practice-button-primary"
-          :to="{ name: 'practice', params: { songId }, query: route.query }"
-        >
-          <AppIcon name="audio-lines" />
-          Shadow and Repeat
-        </RouterLink>
-        <RouterLink
-          class="practice-button"
-          :to="{ name: 'karaoke', params: { songId }, query: route.query }"
-        >
-          <AppIcon name="mic" />
-          Karaoke
-        </RouterLink>
-      </div>
-
       <OfflineRecording
         v-if="!catalogPreviewEnabled"
         :saved="saved"
@@ -236,14 +231,62 @@ async function updateOfflineRecording(
         <h2>Offline download</h2>
         <p>The recording and downloads are unavailable for this preview song.</p>
       </section>
+
+      <ReleaseInformation
+        v-if="detail?.enrichment"
+        class="practice-panel song-detail-release"
+        :release="detail.enrichment"
+      />
+
       <LessonSubtitles
         v-if="saved?.ready"
+        open
         :song-id="songId"
         :cues="saved.lesson.cues"
         :current-cue-id="currentCueId"
       />
+
+      <div v-if="saved?.ready" class="song-detail-modes">
+        <RouterLink
+          class="practice-button practice-button-primary song-detail-primary-mode"
+          :to="{ name: 'practice', params: { songId }, query: route.query }"
+        >
+          <AppIcon name="audio-lines" />
+          Shadow and Repeat
+        </RouterLink>
+        <RouterLink
+          class="practice-button song-detail-back-bottom"
+          :to="backLink"
+          :aria-label="fromDownloads ? 'Back to downloads' : 'Back to catalog'"
+        >
+          <AppIcon name="arrow-left" />
+          Back
+        </RouterLink>
+        <RouterLink
+          class="practice-button"
+          :to="{ name: 'karaoke', params: { songId }, query: route.query }"
+        >
+          <AppIcon name="mic" />
+          Karaoke
+        </RouterLink>
+      </div>
+      <div v-else class="song-detail-modes song-detail-modes-single">
+        <RouterLink
+          class="practice-button song-detail-back-bottom"
+          :to="backLink"
+          :aria-label="fromDownloads ? 'Back to downloads' : 'Back to catalog'"
+        >
+          <AppIcon name="arrow-left" />
+          Back
+        </RouterLink>
+      </div>
     </template>
-    <p v-else-if="status === 'loading'" class="practice-panel" role="status">Loading song…</p>
+    <LoadingSkeleton
+      v-else-if="status === 'loading'"
+      class="song-detail-skeleton"
+      layout="song"
+      label="Loading song…"
+    />
     <div v-else-if="status === 'failed'" class="practice-panel">
       <p role="alert">Could not load this song.</p>
       <button class="practice-button" type="button" @click="attempt++">Retry</button>

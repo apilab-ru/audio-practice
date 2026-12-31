@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { components } from '../../../shared/api/schema';
+import type { ReleaseInformationProps } from './release-information.models';
 
-const props = defineProps<{ release: components['schemas']['ReleaseMetadata'] }>();
+const props = defineProps<ReleaseInformationProps>();
 
 const genres = computed(() => [...props.release.genres, ...props.release.styles].join(', '));
 </script>

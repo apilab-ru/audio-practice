@@ -9,15 +9,17 @@ export interface MicrophoneCapture {
   stop: () => void;
 }
 
+export type OpenMicrophone = (
+  receive: (samples: Samples) => void,
+  interrupted: () => void,
+) => Promise<MicrophoneCapture>;
+
 export interface Microphone {
   /**
    * Open the hardware stream and deliver samples until the capture stops.
    * Reports an interruption only when the microphone cannot be reconnected.
    */
-  open: (
-    receive: (samples: Samples) => void,
-    interrupted: () => void,
-  ) => Promise<MicrophoneCapture>;
+  open: OpenMicrophone;
   /** Resume audio processing during a tap, before the stream opens. */
   wake: () => void;
   close: () => void;
@@ -97,7 +99,7 @@ export function createMicrophone(): Microphone {
       .catch((): undefined => undefined);
   };
 
-  const open: Microphone['open'] = async (receive, interrupted) => {
+  const open: OpenMicrophone = async (receive, interrupted) => {
     const audio = prepareContext();
     let stream: MediaStream | undefined;
 

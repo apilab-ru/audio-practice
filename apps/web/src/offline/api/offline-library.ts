@@ -2,8 +2,9 @@ import type { SavedLesson } from '../models/offline-lesson';
 
 const OFFLINE_TIMEOUT_MS = 120_000;
 const WORKER_START_TIMEOUT_MS = 15_000;
-const runningSaves = new Map<string, Promise<SavedLesson | undefined>>();
+const runningSaves = new Map<string, Promise<SavedLesson>>();
 let workerReady: Promise<ServiceWorker> | undefined;
+let developmentModules: Promise<void> | undefined;
 
 /** Register the service worker and wait until it can handle local downloads. */
 function startOfflineLibrary(): Promise<ServiceWorker> {
@@ -38,7 +39,41 @@ function startOfflineLibrary(): Promise<ServiceWorker> {
       throw problem;
     });
 
-  return workerReady;
+  return workerReady.then((worker) => navigator.serviceWorker.controller ?? worker);
+}
+
+/** Find modules Vite loaded before the development page came under worker control. */
+async function developmentShellUrls(): Promise<string[] | undefined> {
+  if (!import.meta.env.DEV) return undefined;
+
+  await developmentModules;
+
+  return performance.getEntriesByType('resource').map(({ name }) => name);
+}
+
+/** Start preparing offline modes on entry, after a worker update, and on reconnect. */
+export function prepareOfflineLibrary(loadDevelopmentRoutes?: () => Promise<void>): void {
+  if (!('serviceWorker' in navigator)) return;
+
+  if (loadDevelopmentRoutes) {
+    performance.setResourceTimingBufferSize(1000);
+    developmentModules = loadDevelopmentRoutes();
+    void developmentModules.catch(() => undefined);
+  }
+
+  const prepare = async (): Promise<void> => {
+    if (!navigator.onLine) return;
+
+    try {
+      const worker = await startOfflineLibrary();
+      await send(worker, { action: 'prepare', shellUrls: await developmentShellUrls() });
+    } catch {
+      // A later connection or an explicit lesson save can retry the preparation.
+    }
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', (): void => void prepare());
+  window.addEventListener('online', (): void => void prepare());
+  void prepare();
 }
 
 /** Reuse an existing offline library or report that there have been no downloads. */
@@ -116,24 +151,26 @@ export async function openSavedLesson(id: string): Promise<SavedLesson | undefin
   return saved && withDisplayNames(saved);
 }
 
-/** Send the lesson to the service worker cache and read the stored copy. */
-async function storeLesson(id: string): Promise<SavedLesson | undefined> {
+/** Store the lesson and return its saved metadata. */
+async function storeLesson(id: string): Promise<SavedLesson> {
+  void navigator.storage?.persist?.().catch(() => undefined);
   const worker = await startOfflineLibrary();
-  const shellUrls = import.meta.env.DEV
-    ? performance.getEntriesByType('resource').map(({ name }) => name)
-    : undefined;
-  await send<SavedLesson>(worker, { action: 'save', id, shellUrls });
+  const saved = await send<SavedLesson>(worker, {
+    action: 'save-ready-lesson',
+    id,
+    shellUrls: await developmentShellUrls(),
+  });
 
-  return openSavedLesson(id);
+  return withDisplayNames(saved);
 }
 
 /** Find a save that has started in this page. */
-export function findRunningSave(id: string): Promise<SavedLesson | undefined> | undefined {
+export function findRunningSave(id: string): Promise<SavedLesson> | undefined {
   return runningSaves.get(id);
 }
 
 /** Store the full lesson on the device. A second request joins the running save. */
-export function saveLesson(id: string): Promise<SavedLesson | undefined> {
+export function saveLesson(id: string): Promise<SavedLesson> {
   const running = findRunningSave(id);
 
   if (running) return running;

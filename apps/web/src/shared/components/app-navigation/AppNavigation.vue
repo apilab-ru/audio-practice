@@ -8,6 +8,12 @@ const preview = isCatalogPreviewEnabled();
 
 <template>
   <nav class="app-navigation" aria-label="Main navigation">
+    <div class="app-navigation-brand" aria-hidden="true">
+      <span class="app-navigation-brand-icon">
+        <AppIcon name="audio-lines" />
+      </span>
+      <span class="app-navigation-brand-name">Audio Practice</span>
+    </div>
     <RouterLink :to="{ name: 'catalog' }">
       <AppIcon name="search" />
       Catalog
@@ -28,6 +34,9 @@ const preview = isCatalogPreviewEnabled();
       <AppIcon name="upload-cloud" />
       Uploads
     </RouterLink>
+    <div v-if="$slots.footer" class="app-navigation-footer">
+      <slot name="footer" />
+    </div>
   </nav>
 </template>
 

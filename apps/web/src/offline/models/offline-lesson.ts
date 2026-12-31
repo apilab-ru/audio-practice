@@ -1,5 +1,7 @@
-import type { ApiSongDetail } from '../../catalog/api/catalog-client';
+import type { ApiSongDetail, ApiSubtitleCue } from '../../catalog/api/catalog-client';
 import { fromApiSong, type CatalogSong } from '../../catalog/models/catalog-song';
+
+export type LessonCue = ApiSubtitleCue;
 
 export type OfflineLesson = Pick<
   ApiSongDetail,

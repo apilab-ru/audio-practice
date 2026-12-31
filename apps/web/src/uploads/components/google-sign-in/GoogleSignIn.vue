@@ -1,17 +1,15 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
+import { LoadingSkeleton } from '../../../shared/components/loading-skeleton';
+import type {
+  GoogleButtonStatus,
+  GoogleIdentity,
+  GoogleSignInEmits,
+} from './google-sign-in.models';
 
-interface GoogleIdentity {
-  initialize(config: {
-    client_id: string;
-    callback: (response: { credential: string }) => void;
-  }): void;
-  renderButton(element: HTMLElement, config: { type: 'standard'; size: 'large' }): void;
-}
-
-const emit = defineEmits<{ credential: [value: string] }>();
+const emit = defineEmits<GoogleSignInEmits>();
 const target = ref<HTMLElement>();
-const status = ref<'loading' | 'ready' | 'failed' | 'unconfigured'>('loading');
+const status = ref<GoogleButtonStatus>('loading');
 const clientId = String(import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '');
 
 onMounted((): void => loadGoogleButton());
@@ -76,7 +74,7 @@ function loadGoogleButton(): void {
 
 <template>
   <div ref="target"></div>
-  <p v-if="status === 'loading'" role="status">Loading Google sign-in…</p>
+  <LoadingSkeleton v-if="status === 'loading'" layout="button" label="Loading Google sign-in…" />
   <p v-else-if="status === 'unconfigured'">Google sign-in is unavailable on this site.</p>
   <template v-else-if="status === 'failed'">
     <p role="alert">Google sign-in could not load.</p>

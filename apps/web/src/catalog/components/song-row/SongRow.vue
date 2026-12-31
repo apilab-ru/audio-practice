@@ -1,12 +1,9 @@
 <script setup lang="ts">
-import { RouterLink, type RouteLocationRaw } from 'vue-router';
+import { RouterLink } from 'vue-router';
 import { AppIcon } from '../../../shared/components/app-icon';
-import { formatSongDuration, type CatalogSong } from '../../models/catalog-song';
+import { formatSongDuration } from '../../models/catalog-song';
 import { SongCover } from '../song-cover';
-
-type RowSong = Pick<CatalogSong, 'title' | 'artist' | 'coverUrl' | 'coverStyle'> & {
-  durationMs?: number;
-};
+import type { RowSong, SongRowProps } from './song-row.models';
 
 /** Join the artist and duration that are known. */
 function details({ artist, durationMs }: RowSong): string {
@@ -14,7 +11,7 @@ function details({ artist, durationMs }: RowSong): string {
 }
 
 /** A row links to a route when given one and otherwise acts as a button. */
-defineProps<{ song: RowSong; to?: RouteLocationRaw; trailingDuration?: boolean }>();
+defineProps<SongRowProps>();
 </script>
 
 <template>

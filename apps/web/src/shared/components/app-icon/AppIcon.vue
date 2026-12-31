@@ -10,8 +10,9 @@ import languages from '../../assets/icons/languages.svg';
 import mic from '../../assets/icons/mic.svg';
 import search from '../../assets/icons/search.svg';
 import uploadCloud from '../../assets/icons/upload-cloud.svg';
+import type { AppIconProps, IconName } from './app-icon.models';
 
-const icons = {
+const icons: Record<IconName, string> = {
   'arrow-left': arrowLeft,
   'audio-lines': audioLines,
   captions,
@@ -25,7 +26,7 @@ const icons = {
   'upload-cloud': uploadCloud,
 };
 
-defineProps<{ name: keyof typeof icons }>();
+defineProps<AppIconProps>();
 </script>
 
 <template>

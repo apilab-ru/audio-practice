@@ -3,8 +3,9 @@ import { computed } from 'vue';
 import { matchLetters, type LetterMatch } from '../../models/letter-match';
 import type { WordResult, WordResultKind } from '../../models/word-match';
 import { MarkedLetters } from '../marked-letters';
+import type { WordResultsProps } from './word-results.models';
 
-const props = defineProps<{ words: WordResult[] }>();
+const props = defineProps<WordResultsProps>();
 
 const LABELS: Record<WordResultKind, string> = {
   match: 'matched',

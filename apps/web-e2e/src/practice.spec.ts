@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { expect, test, type Page } from '@playwright/test';
 import { workspaceRoot } from '@nx/devkit';
+import { speechModelFiles } from './speech-model-fixture';
 
 const lesson = {
   songId: 'practice-example',
@@ -67,6 +68,10 @@ async function startServer(speech: SpokenText): Promise<{ server: Server; origin
       response.writeHead(200, { 'Content-Type': 'audio/mpeg' }).end(audio);
     } else if (path === '/speech-recognizer.js') {
       response.writeHead(200, { 'Content-Type': 'text/javascript' }).end(PREDICTABLE_RECOGNIZER);
+    } else if (Object.hasOwn(speechModelFiles, path)) {
+      response
+        .writeHead(200, { 'Content-Type': 'application/octet-stream' })
+        .end(speechModelFiles[path]);
     } else if (path === '/test/transcript') {
       response.writeHead(200, { 'Content-Type': 'text/plain' }).end(speech.heard);
     } else {
@@ -74,7 +79,11 @@ async function startServer(speech: SpokenText): Promise<{ server: Server; origin
 
       try {
         const data = await readFile(join(workspaceRoot, 'apps/web/dist', asset));
-        response.writeHead(200, { 'Content-Type': contentTypes[extname(asset)] }).end(data);
+        response
+          .writeHead(200, {
+            'Content-Type': contentTypes[extname(asset)] ?? 'application/octet-stream',
+          })
+          .end(data);
       } catch {
         response.writeHead(404).end();
       }
@@ -479,6 +488,56 @@ test('sings along, highlights the words, and shows word statistics', async ({ pa
     await expect(lines).toHaveText([/waiting\.\s*2 of 5/, /seat\.\s*5 of 7/]);
     await lines.nth(1).click();
     await expect(page.getByRole('heading', { name: 'Phrase 2 of 2' })).toBeVisible();
+  } finally {
+    server.close();
+  }
+});
+
+test('moves the karaoke song and counts only the lines sung after a jump', async ({ page }) => {
+  const speech = { heard: 'WE HAVE TIME TO FIND' };
+  const { server, origin } = await startServer(speech);
+
+  try {
+    await replaceMicrophone(page);
+    await openKaraoke(page, origin);
+    const position = page.getByRole('slider', { name: 'Song position' });
+    const active = page.locator('[aria-current="true"]');
+    await page.getByRole('button', { name: 'Start singing' }).click();
+    await position.fill('2800');
+    expect(await readPlayerPosition(page)).toBeGreaterThan(2.7);
+    await expect(active).toHaveText('We have time to find a seat.');
+    await expect(page.getByText('5 of 7 words matched')).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Lines' }).getByRole('link')).toHaveCount(1);
+  } finally {
+    server.close();
+  }
+});
+
+test('replaces the result of a karaoke line after a jump back', async ({ page }) => {
+  const speech = { heard: 'THE MORNING' };
+  const { server, origin } = await startServer(speech);
+
+  try {
+    await replaceMicrophone(page);
+    await openKaraoke(page, origin);
+    const position = page.getByRole('slider', { name: 'Song position' });
+    const highlighted = page.locator('.spoken-phrase-matched');
+    await page.getByRole('button', { name: 'Start singing' }).click();
+    await expect.poll(() => readPlayerPosition(page)).toBeGreaterThan(1.9);
+    await expect(highlighted).toHaveCount(2);
+    await page.getByRole('button', { name: 'Pause' }).click();
+
+    speech.heard = 'THE MORNING TRAIN IS WAITING';
+    await position.focus();
+    await page.keyboard.press('ArrowLeft');
+    expect(await readPlayerPosition(page)).toBe(0);
+    await expect(position).toHaveAttribute('aria-valuetext', '0:00 of 0:06');
+    // The shortcut still works when the focus is on the position bar.
+    await page.keyboard.press('Space');
+    await expect.poll(() => readPlayerPosition(page)).toBeGreaterThan(1.2);
+    await page.getByRole('button', { name: 'Finish' }).click();
+    await expect(page.getByText('5 of 5 words matched')).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Lines' }).getByRole('link')).toHaveCount(1);
   } finally {
     server.close();
   }

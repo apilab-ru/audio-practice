@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
+import { LoadingSkeleton } from '../../../shared/components/loading-skeleton';
 import { getSubtitleDraft, subtitleDraftUrl } from '../../api/uploads-client';
+import type {
+  SubtitleDraftEditorEmits,
+  SubtitleDraftEditorProps,
+} from './subtitle-draft-editor.models';
 
-const props = defineProps<{ uploadId: string; busy: boolean }>();
-const emit = defineEmits<{ submit: [data: FormData] }>();
+const props = defineProps<SubtitleDraftEditorProps>();
+const emit = defineEmits<SubtitleDraftEditorEmits>();
 
 const text = ref('');
 const loading = ref(true);
@@ -36,7 +41,12 @@ onMounted((): void => {
 </script>
 
 <template>
-  <p v-if="loading">Loading subtitle draft…</p>
+  <LoadingSkeleton
+    v-if="loading"
+    class="subtitle-draft-skeleton"
+    layout="editor"
+    label="Loading subtitle draft…"
+  />
   <template v-else-if="error">
     <p class="upload-error" role="alert">{{ error }}</p>
     <button class="practice-button" type="button" @click="loadDraft">Load draft again</button>

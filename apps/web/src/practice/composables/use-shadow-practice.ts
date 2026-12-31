@@ -1,6 +1,6 @@
 import { computed, onMounted, onUnmounted, ref, type ComputedRef, type Ref } from 'vue';
 import { openSavedLesson } from '../../offline/api/offline-library';
-import type { OfflineLesson } from '../../offline/models/offline-lesson';
+import type { LessonCue, OfflineLesson } from '../../offline/models/offline-lesson';
 import { createMicrophone, type Microphone } from '../../speech/microphone';
 import { createSpeechRecognizer } from '../../speech/speech-recognizer';
 import { playCue, unlockPlayer } from '../audio/cue-player';
@@ -24,8 +24,6 @@ export type PracticePhase =
   | 'checking'
   | 'result'
   | 'retry';
-
-type LessonCue = OfflineLesson['cues'][number];
 
 interface ShadowPractice {
   lesson: Ref<OfflineLesson | undefined>;

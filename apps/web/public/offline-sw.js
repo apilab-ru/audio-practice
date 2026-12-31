@@ -1,16 +1,37 @@
 const SHELL_CACHE = 'audio-practice-shell-v1';
-const SHELL_FILES = ['/', '/manifest.webmanifest'];
+const RELEASE_ASSETS = [];
+const SHELL_FILES = [
+  '/',
+  '/manifest.webmanifest',
+  '/favicon.ico',
+  '/favicon.svg',
+  '/pwa-icons/icon-192.png',
+  '/pwa-icons/icon-512.png',
+  '/speech-recognizer.js',
+  '/speech-microphone.js',
+  ...RELEASE_ASSETS,
+];
+const MODEL_CACHE = 'audio-practice-model-909bffc2f4de5447907a9fd25161dd1170324f1d';
+const MODEL_FILES = [
+  '/spike-model/sherpa-onnx-asr.js',
+  '/spike-model/sherpa-onnx-wasm-main-asr-small.js',
+  '/spike-model/sherpa-onnx-wasm-main-asr-small.data',
+  '/spike-model/sherpa-onnx-wasm-main-asr-small.wasm',
+];
 const LESSON_CACHE = 'audio-practice-lessons-v1';
 const LESSON_PATH = '/__offline/lesson/';
 const MEDIA_PATH = '/__offline/media/';
 const COVER_ROUTE = /^\/api\/songs\/([^/]+)\/cover\/$/;
 const changingLessons = new Set();
+let modelDownload;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(SHELL_CACHE)
-      .then((cache) => cache.addAll(SHELL_FILES))
+      .then((cache) =>
+        cache.addAll(SHELL_FILES.map((path) => new Request(path, { cache: 'reload' }))),
+      )
       .then(() => self.skipWaiting()),
   );
 });
@@ -49,13 +70,33 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate' && (url.pathname === '/' || url.pathname === '/index.html')) {
-    event.respondWith(fetchShell(request, '/'));
+    event.respondWith(fetchCached(request, SHELL_CACHE, '/'));
   } else if (COVER_ROUTE.test(url.pathname)) {
     event.respondWith(fetchCover(request, url.pathname));
+  } else if (MODEL_FILES.includes(url.pathname)) {
+    event.respondWith(fetchCached(request, MODEL_CACHE, url.pathname, true));
+  } else if (SHELL_FILES.includes(url.pathname)) {
+    event.respondWith(fetchCached(request, SHELL_CACHE, url.pathname, true));
   } else if (isShellAsset(url.pathname)) {
     event.respondWith(fetchShell(request, request));
   }
 });
+
+/** Serve installed assets or fall back to the network for an uncached request. */
+async function fetchCached(request, cacheName, path, preferCache = false) {
+  const cache = await caches.open(cacheName);
+  const cached = () => cache.match(path, { ignoreVary: true });
+  if (preferCache) {
+    const response = await cached();
+    if (response) return response;
+  }
+
+  try {
+    return await fetch(request);
+  } catch {
+    return (await cached()) ?? Response.error();
+  }
+}
 
 /** Keep covers of saved lessons current online and available offline. */
 async function fetchCover(request, path) {
@@ -109,6 +150,38 @@ async function warmShell(urls = []) {
     return url.origin === self.location.origin && isShellAsset(url.pathname);
   });
   await cache.addAll([...new Set(resources)]);
+}
+
+/** Store missing recognizer files once for all lessons and modes. */
+function warmModel() {
+  modelDownload ??= downloadModel().finally(() => {
+    modelDownload = undefined;
+  });
+
+  return modelDownload;
+}
+
+/** Keep successful files when a download is interrupted so a retry can resume. */
+async function downloadModel() {
+  const cache = await caches.open(MODEL_CACHE);
+  const files = await Promise.allSettled(
+    MODEL_FILES.map(async (path) => {
+      if (await cache.match(path, { ignoreVary: true })) return;
+
+      const response = await fetch(path, { cache: 'reload' });
+      if (
+        response.status !== 200 ||
+        response.headers.get('content-type')?.startsWith('text/html')
+      ) {
+        throw new Error('The recognition file is unavailable.');
+      }
+
+      await cache.put(path, response);
+    }),
+  );
+  if (files.some(({ status }) => status === 'rejected')) {
+    throw new Error('Could not download speech recognition. Check your connection and try again.');
+  }
 }
 
 /** Read the index entry for a previously saved lesson. */
@@ -174,7 +247,7 @@ async function saveLesson(id, shellUrls) {
     const audio = await response.blob();
     if (!audio.size) throw new Error('The recording is empty. Try again.');
 
-    await warmShell(shellUrls);
+    await Promise.all([warmModel(), warmShell(shellUrls)]);
 
     const previous = await lessonRecord(cache, id);
     const lesson = { songId, title, artist, album, genres, durationMs, cues };
@@ -232,7 +305,9 @@ async function handleMessage(message) {
       return listLessons();
     case 'open':
       return openLesson(message.id, message.includeAudio);
-    case 'save':
+    case 'prepare':
+      return Promise.all([warmModel(), warmShell(message.shellUrls)]);
+    case 'save-ready-lesson':
       return saveLesson(message.id, message.shellUrls);
     case 'remove':
       return removeLesson(message.id);

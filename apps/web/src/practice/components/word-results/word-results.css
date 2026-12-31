@@ -1,10 +1,19 @@
 .word-results {
   display: grid;
   gap: 0.6rem;
+
+  @media (min-width: 900px) {
+    justify-items: center;
+    gap: 1.25rem;
+  }
 }
 
 .word-results-summary {
   font-weight: 700;
+
+  @media (min-width: 900px) {
+    font-size: 1.05rem;
+  }
 }
 
 .word-results-list {
@@ -35,16 +44,66 @@
       border-color: var(--practice-ink);
     }
   }
+
+  @media (min-width: 900px) {
+    order: -1;
+    justify-content: center;
+    gap: 0.75rem 1.15rem;
+
+    & li {
+      border: 0;
+      border-radius: 0;
+      padding: 0;
+      justify-items: center;
+
+      &[data-kind='match'] {
+        background: transparent;
+
+        & .word-results-word {
+          color: var(--practice-accent);
+          border-bottom: 3px solid var(--practice-accent);
+        }
+      }
+
+      &[data-kind='different'],
+      &[data-kind='unexpected'],
+      &[data-kind='missing'] {
+        border: 0;
+
+        & .word-results-word {
+          border-bottom: 3px dashed #9a2424;
+        }
+
+        & .word-results-label {
+          color: #9a2424;
+          font-weight: 600;
+        }
+      }
+    }
+  }
 }
 
 .word-results-word {
   font-weight: 700;
   overflow-wrap: anywhere;
+
+  @media (min-width: 900px) {
+    padding-bottom: 0.35rem;
+    font-size: clamp(1.75rem, 3vw, 2.5rem);
+    font-weight: 800;
+    line-height: 1.15;
+  }
 }
 
 .word-results-label {
   color: var(--practice-muted);
   font-size: 0.75rem;
+
+  @media (min-width: 900px) {
+    padding-top: 0.4rem;
+    font-size: 0.85rem;
+    text-align: center;
+  }
 }
 
 .word-results [data-letters='wrong'] {
@@ -52,4 +111,9 @@
   font-weight: 800;
   text-decoration: underline;
   text-underline-offset: 0.15em;
+
+  @media (min-width: 900px) {
+    color: #9a2424;
+    text-decoration: none;
+  }
 }

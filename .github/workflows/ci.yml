@@ -81,8 +81,8 @@ jobs:
       - name: Production build
         run: npm exec nx -- build @audio-practice/web
 
-      - name: Install browsers
-        run: npx playwright install --with-deps chromium firefox webkit
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
 
       # Without its task dependencies, Nx does not start the dev server.
       # Playwright then starts the preview server on port 4300.

@@ -1,29 +1,22 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import type { OfflineLesson } from '../../../offline/models/offline-lesson';
+import { formatSongDuration } from '../../../catalog/models/catalog-song';
 import { AppIcon } from '../../../shared/components/app-icon';
+import type { LessonSubtitlesProps } from './lesson-subtitles.models';
 
-const props = defineProps<{ songId: string; cues: OfflineLesson['cues']; currentCueId?: string }>();
+const props = defineProps<LessonSubtitlesProps>();
 
 const route = useRoute();
-const details = ref<HTMLDetailsElement>();
 const currentNumber = computed(
   () => props.cues.findIndex(({ id }) => id === props.currentCueId) + 1,
 );
-
-/** Bring the phrase where the learner stopped into view when the list opens. */
-function showCurrentCue(): void {
-  if (!details.value?.open) return;
-
-  details.value.querySelector('[aria-current]')?.scrollIntoView({ block: 'center' });
-}
 </script>
 
 <template>
-  <details ref="details" class="practice-panel lesson-subtitles" @toggle="showCurrentCue">
+  <details class="practice-panel lesson-subtitles">
     <summary>
-      <span>
+      <span class="lesson-subtitles-summary">
         <span class="lesson-subtitles-title">Subtitles</span>
         <span v-if="currentNumber" class="lesson-subtitles-position">
           Stopped at phrase {{ currentNumber }} of {{ cues.length }}
@@ -32,17 +25,23 @@ function showCurrentCue(): void {
       <AppIcon name="chevron-down" />
     </summary>
     <ol aria-label="Phrases">
-      <li v-for="(cue, index) in cues" :key="cue.id">
+      <li v-for="cue in cues" :key="cue.id">
         <RouterLink
-          :to="{ name: 'practice', params: { songId }, query: { ...route.query, cue: cue.id } }"
+          :to="{
+            name: 'practice',
+            params: { songId },
+            query: {
+              ...route.query,
+              ...(route.name === 'downloads' ? { returnTo: 'downloads' } : {}),
+              ...(route.name === 'catalog' ? { returnTo: 'catalog', song: songId } : {}),
+              cue: cue.id,
+            },
+          }"
           :aria-current="cue.id === currentCueId ? 'true' : undefined"
         >
-          <span class="lesson-subtitles-number">{{ index + 1 }}</span>
+          <span class="lesson-subtitles-number">{{ formatSongDuration(cue.startMs) }}</span>
           <span class="lesson-subtitles-text">
             {{ cue.text }}
-            <span v-if="cue.id === currentCueId" class="lesson-subtitles-marker">
-              You stopped here
-            </span>
           </span>
         </RouterLink>
       </li>

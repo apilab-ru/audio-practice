@@ -25,6 +25,7 @@ interface UploadWorkflow {
   busy: Ref<boolean>;
   error: Ref<string>;
   connecting: Ref<boolean>;
+  loadingRecordings: Ref<boolean>;
   canWithdraw: ComputedRef<boolean>;
   restore: () => Promise<void>;
   login: (credential: string) => Promise<void>;
@@ -47,6 +48,7 @@ export function useUploadWorkflow(): UploadWorkflow {
   const uploads = ref<UploadDetail[]>([]);
   const busy = ref(false);
   const connecting = ref(true);
+  const loadingRecordings = ref(false);
   const error = ref('');
   watch(upload, (item): void => {
     if (item) {
@@ -111,7 +113,14 @@ export function useUploadWorkflow(): UploadWorkflow {
   async function loadStoredUpload(): Promise<void> {
     if (!user.value) return;
 
-    uploads.value = await listUploads();
+    loadingRecordings.value = true;
+
+    try {
+      uploads.value = await listUploads();
+    } finally {
+      loadingRecordings.value = false;
+    }
+
     savePublishedUploads(uploads.value);
     uploadId.value = localStorage.getItem(storageKey()) ?? undefined;
     await loadUpload();
@@ -158,6 +167,7 @@ export function useUploadWorkflow(): UploadWorkflow {
     busy,
     error,
     connecting,
+    loadingRecordings,
     canWithdraw,
     restore,
     reset,

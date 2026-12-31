@@ -211,10 +211,7 @@ test('shows when a recording waits in the queue and when processing starts', asy
   await expect(page.getByRole('button', { name: 'Save details' })).toBeVisible();
 });
 
-test('generates a private SRT draft, then submits the edited text', async ({
-  page,
-  browserName,
-}) => {
+test('generates a private SRT draft, then submits the edited text', async ({ page }) => {
   let current = { ...draft, status: 'needs_subtitles', subtitleDraftStatus: 'available' };
   await page.addInitScript((): void => {
     localStorage.setItem('audio-practice:upload:example-user', 'example');
@@ -276,6 +273,5 @@ test('generates a private SRT draft, then submits the edited text', async ({
   await page.getByRole('button', { name: 'Submit draft' }).click();
   await expect(page.getByRole('status')).toHaveText('Published in the catalog');
 
-  // WebKit sends Blob parts but does not expose them to Playwright.
-  if (browserName !== 'webkit') expect(submitted).toContain('Reviewed line.');
+  expect(submitted).toContain('Reviewed line.');
 });

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { LetterPart } from '../../models/letter-match';
+import type { MarkedLettersProps } from './marked-letters.models';
 
-defineProps<{ parts: LetterPart[] }>();
+defineProps<MarkedLettersProps>();
 </script>
 
 <template>

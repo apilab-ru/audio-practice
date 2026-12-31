@@ -29,7 +29,7 @@ Practice always plays the saved copy of a lesson. This gives online and offline 
 
 - **3A. One phrase.** Play a cue, record until the learner presses **OK**, recognize the phrase, and show the word results. Offer retry, replay, and skip. Use a predictable recognizer in tests and the speech lab's recognizer in the app.
 - **3B. Progress.** Save attempts and the current cue in IndexedDB. Restore them after a reload.
-- **3C. Offline model.** Install the approved model version once and share it across lessons. Verify each file's checksum. Request persistent browser storage. Show practice as ready offline only when the lesson and the model are stored.
+- **3C. Offline model.** Cache the pinned model in the background when the application opens online and share it across lessons and modes. Verify each file's checksum when building the deployment image. Request persistent browser storage when saving a lesson. Complete a new lesson download only when the lesson and the shared model are stored.
 - **3D. Automatic finish.** Detect the end of the utterance from the microphone level. Keep **OK** available.
 
 ### Verification
@@ -59,6 +59,8 @@ Let the learner sing along with the whole song and see which words the app recog
 - Cut the captured audio into one window for each cue by the playback position. Start each window shortly before the cue and end it shortly after the cue, because the learner sings slightly late. Recognize the full window after it closes.
 - Stop the live highlights for a line if the device recognizes too slowly. Still check the line after its window closes.
 - Offer **Pause** and **Continue**. Pause and close the microphone when the app moves to the background, playback stops, or the microphone is interrupted. Continue from the same position.
+- Let the learner move the song with the position bar while it plays or is paused. Show the current time and the length. Move the song when the drag ends. Move by five seconds with the arrow keys.
+- After a jump, check only the lines that the learner sings from their start. Leave skipped lines out of the result. When the learner sings a line again, replace its earlier result.
 - Keep the screen awake while the song plays, where the browser supports it.
 - After the song, show the share of matched words and the number of matched, different, and missing words. List the words that the learner missed most often. Show each line with its matched words. Open a selected line in Shadow and Repeat.
 - After **Finish**, count only the lines that ended before that moment. Leave a line out of the result if its recognition failed, and tell the learner.
@@ -70,6 +72,7 @@ Let the learner sing along with the whole song and see which words the app recog
 
 - Test cue windows and word statistics with predictable input.
 - Sing with a predictable transcript. Verify the active line, the live highlights, the statistics, and the jump to the selected line in Shadow and Repeat.
+- Jump forward and verify that the skipped line is not in the result. Jump back, sing a line again, and verify that its new result replaces the old one.
 - Pause and verify that the microphone closes. Continue and verify that the song resumes from the same position.
 - Verify simultaneous playback and capture with headphones on both target phones in airplane mode. Repeat without headphones and document the effect of playback leakage.
 - Sing a full song on both phones. Record how many correctly sung words the model misses, because it was trained on speech.

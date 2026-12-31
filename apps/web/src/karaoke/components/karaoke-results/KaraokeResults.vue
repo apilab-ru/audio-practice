@@ -2,11 +2,12 @@
 import { computed } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { SpokenPhrase } from '../../../practice/components/spoken-phrase';
-import { countWords, listHardWords, type KaraokeLine } from '../../models/karaoke-score';
+import { countWords, listHardWords } from '../../models/karaoke-score';
+import type { KaraokeResultsProps } from './karaoke-results.models';
 
 const HARD_WORD_LIMIT = 12;
 
-const props = defineProps<{ songId: string; lines: KaraokeLine[]; uncheckedCount: number }>();
+const props = defineProps<KaraokeResultsProps>();
 
 const route = useRoute();
 const allWords = computed(() => props.lines.flatMap(({ words }) => words));

@@ -1,5 +1,5 @@
 import { soundKey } from '../../practice/models/letter-match';
-import type { WordResult } from '../../practice/models/word-match';
+import type { WordResult, WordResultKind } from '../../practice/models/word-match';
 
 export interface KaraokeLine {
   cueId: string;
@@ -22,8 +22,7 @@ export interface HardWord {
 
 /** Count the results for the words of the song. Extra words do not count. */
 export function countWords(words: WordResult[]): WordCounts {
-  const count = (kind: WordResult['kind']): number =>
-    words.filter((word) => word.kind === kind).length;
+  const count = (kind: WordResultKind): number => words.filter((word) => word.kind === kind).length;
   const [matched, different, missing] = [count('match'), count('different'), count('missing')];
 
   return { total: matched + different + missing, matched, different, missing };

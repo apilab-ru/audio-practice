@@ -1,14 +1,9 @@
 <script setup lang="ts">
 import { AppIcon } from '../../../shared/components/app-icon';
-import type { SavedLesson } from '../../models/offline-lesson';
+import type { OfflineRecordingEmits, OfflineRecordingProps } from './offline-recording.models';
 
-defineProps<{
-  saved?: SavedLesson;
-  busy: boolean;
-  error: string;
-  downloadable: boolean;
-}>();
-defineEmits<{ save: []; remove: [] }>();
+defineProps<OfflineRecordingProps>();
+defineEmits<OfflineRecordingEmits>();
 </script>
 
 <template>

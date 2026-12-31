@@ -47,20 +47,23 @@ function buildOfflineShell(): Plugin {
         .filter((file) => file.startsWith('assets/') && !file.endsWith('.map'))
         .map((file) => `/${file}`)
         .sort();
-      const shell = [
-        '/',
-        '/manifest.webmanifest',
-        '/pwa-icons/icon-192.png',
-        '/pwa-icons/icon-512.png',
-        ...assets,
-      ];
-      const version = createHash('sha256').update(JSON.stringify(shell)).digest('hex').slice(0, 16);
+      const version = createHash('sha256')
+        .update(source)
+        .update(JSON.stringify(assets))
+        .update(String(bundle['index.html']?.type === 'asset' ? bundle['index.html'].source : ''))
+        .update(readFileSync(new URL('./public/speech-recognizer.js', import.meta.url)))
+        .update(readFileSync(new URL('./public/speech-microphone.js', import.meta.url)))
+        .digest('hex')
+        .slice(0, 16);
       this.emitFile({
         type: 'asset',
         fileName: 'offline-sw.js',
         source: source
           .replace("'audio-practice-shell-v1'", JSON.stringify(`audio-practice-shell-${version}`))
-          .replace("['/', '/manifest.webmanifest']", JSON.stringify(shell)),
+          .replace(
+            'const RELEASE_ASSETS = [];',
+            `const RELEASE_ASSETS = ${JSON.stringify(assets)};`,
+          ),
       });
     },
   };
