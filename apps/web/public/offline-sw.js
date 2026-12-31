@@ -234,7 +234,8 @@ async function saveLesson(id, shellUrls) {
     const detail = await fetch(path, { cache: 'no-store' });
     if (!detail.ok) throw new Error('Could not load the lesson. Try again.');
 
-    const { songId, title, artist, album, genres, durationMs, media, cues } = await detail.json();
+    const { songId, title, artist, album, genres, durationMs, coverUrl, media, cues } =
+      await detail.json();
     if (songId !== id || media.kind !== 'audio' || media.url !== path.slice(4) + '/media/') {
       throw new Error('This lesson has an invalid recording.');
     }
@@ -250,7 +251,7 @@ async function saveLesson(id, shellUrls) {
     await Promise.all([warmModel(), warmShell(shellUrls)]);
 
     const previous = await lessonRecord(cache, id);
-    const lesson = { songId, title, artist, album, genres, durationMs, cues };
+    const lesson = { songId, title, artist, album, genres, durationMs, coverUrl, cues };
     await cache.put(mediaKey, new Response(audio));
     try {
       await cache.put(LESSON_PATH + encodeURIComponent(id), Response.json({ lesson, mediaKey }));
@@ -260,7 +261,7 @@ async function saveLesson(id, shellUrls) {
     }
 
     if (previous) await cache.delete(previous.mediaKey);
-    await saveCover(cache, path + '/cover/');
+    if (coverUrl) await saveCover(cache, path + '/cover/');
     return { lesson, ready: true };
   } finally {
     changingLessons.delete(id);

@@ -33,6 +33,19 @@ def test_search_filters_and_stable_genre_key(catalog):
     ]["genres"]
 
 
+def test_prepared_songs_have_no_cover_to_search_for(catalog, monkeypatch):
+    client, _, _, _ = catalog
+    searches = []
+    monkeypatch.setattr(
+        "audio_practice.catalog.saved_cover", lambda *args: searches.append(args)
+    )
+
+    assert [song["coverUrl"] for song in client.get("/songs").json()] == [None] * 3
+    assert client.get("/songs/demo-morning-train").json()["coverUrl"] is None
+    assert client.get("/songs/demo-morning-train/cover/").status_code == 404
+    assert searches == []
+
+
 def test_detail_and_full_audio(catalog):
     client, _, _, _ = catalog
     response = client.get("/songs/demo-morning-train")

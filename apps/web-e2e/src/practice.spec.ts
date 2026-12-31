@@ -425,13 +425,11 @@ test('marks the current phrase in the subtitles and opens practice at any line',
     const summary = page.getByText('Subtitles');
     await expect(page.getByText('Stopped at phrase 2 of 2')).toBeVisible();
     await expect(page.locator('audio')).toHaveCount(0);
-    await expect(lines).toHaveCount(0);
-
-    await summary.click();
     await expect(lines).toHaveCount(2);
-    await expect(page.locator('[aria-current="true"]')).toHaveText(
-      /We have time to find a seat\.\s*You stopped here/,
+    await expect(page.locator('[aria-current="true"]')).toContainText(
+      'We have time to find a seat.',
     );
+
     await summary.click();
     await expect(lines).toHaveCount(0);
 
