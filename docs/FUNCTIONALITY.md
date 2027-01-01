@@ -71,7 +71,7 @@ The code owns the exact interfaces. FastAPI generates the OpenAPI schema, and
 
 **SHD-03.** Words light up while the learner speaks. If the device recognizes too slowly, the live highlights stop for that phrase. The app still checks the full recording.
 
-**SHD-04.** The result follows the [word matching](#7-word-matching) rules. It shows how many words matched and the number of attempts for the phrase.
+**SHD-04.** The result follows the [word matching](#7-word-matching) rules. When the final check matches every word with no extra words, the app saves the attempt and starts the next phrase automatically. For other results and for the last phrase, the app shows how many words matched and the number of attempts for the phrase.
 
 **SHD-05.** **Try again** records another attempt without playback. **Replay phrase** discards the current recording, plays the phrase, and records again. **Next phrase** or **Skip** starts the next phrase at once. The last phrase offers **Start over**.
 

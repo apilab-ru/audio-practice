@@ -252,6 +252,9 @@ export function useShadowPractice(
       microphone ??= createMicrophone();
       microphone.wake();
 
+      // A retry can be the first tap after a reload. Unlock playback for automatic advance.
+      if (!withPlayback && !isLastCue.value) unlockPlayer(player.value);
+
       if (withPlayback) {
         if (needsStereoSwitch()) await switchToStereo(player.value, signal);
 
@@ -285,8 +288,19 @@ export function useShadowPractice(
         attemptedAt: new Date().toISOString(),
       };
       attempts.value.push(attempt);
+      void store(saveAttempt(attempt));
+
+      if (
+        !isLastCue.value &&
+        attempt.words.length &&
+        attempt.words.every(({ kind }) => kind === 'match')
+      ) {
+        openCue(cueIndex.value + 1);
+
+        return;
+      }
+
       phase.value = 'result';
-      await store(saveAttempt(attempt));
     } catch (cause) {
       if (signal.aborted) return;
 
@@ -301,7 +315,7 @@ export function useShadowPractice(
     finishRecording?.();
   }
 
-  /** Move to another cue, remember it and start it at once. Call this during a tap. */
+  /** Move to another cue, remember it and start it at once. */
   function openCue(index: number): void {
     const target = cues.value[index];
 
@@ -318,7 +332,9 @@ export function useShadowPractice(
 
   /** Release the microphone when the page is hidden, because phones stop capture there. */
   function pauseWhenHidden(): void {
-    const active = ['switching', 'playing', 'opening', 'recording'].includes(phase.value);
+    const active = ['switching', 'playing', 'opening', 'recording', 'checking'].includes(
+      phase.value,
+    );
 
     if (document.visibilityState !== 'hidden' || !active) return;
 

@@ -210,8 +210,8 @@ function readPlayerPosition(page: Page): Promise<number> {
   return page.evaluate(() => document.querySelector('audio')?.currentTime ?? 0);
 }
 
-test('scores phrases, offers retry, replay and skip, and restores progress', async ({ page }) => {
-  const speech = { heard: 'THE MORNING TRAIN IS WAITING' };
+test('scores phrases, advances on a full match, and restores progress', async ({ page }) => {
+  const speech = { heard: 'THE MORNING TRAIN IS WAITING NOW' };
   const { server, origin } = await startServer(speech);
 
   try {
@@ -231,6 +231,7 @@ test('scores phrases, offers retry, replay and skip, and restores progress', asy
 
     await ok.click();
     await expect(page.getByText('5 of 5 words matched')).toBeVisible();
+    await expect(words.last()).toHaveText(/now\s*extra word/);
     expect(await readLog(page, (log) => log.openTracks())).toBe(0);
 
     speech.heard = 'MORNING BRAIN IS NOW WAITING';
@@ -270,13 +271,22 @@ test('scores phrases, offers retry, replay and skip, and restores progress', asy
     await page.getByRole('button', { name: 'Start over' }).click();
     await expect(page.getByRole('status')).toHaveText('Listen…');
     await ok.click();
-    await expect(page.getByText('5 of 5 words matched')).toBeVisible();
-    await expect(page.getByText('Attempts for this phrase: 3.')).toBeVisible();
-
-    await page.getByRole('button', { name: 'Next phrase' }).click();
     await expect(page.getByRole('heading', { name: 'Phrase 2 of 2' })).toBeVisible();
     await expect(page.getByRole('status')).toHaveText('Listen…');
+    await expect
+      .poll(() => readLog(page, (log) => log.playedAt - log.closedAt))
+      .toBeGreaterThan(950);
     await expect(ok).toBeEnabled();
+    await expect.poll(() => readStoredCue(page)).toBe('2');
+
+    speech.heard = 'WE HAVE TIME TO FIND A SEAT';
+    await ok.click();
+    await expect(page.getByText('7 of 7 words matched')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Start over' })).toBeEnabled();
+
+    await page.getByRole('link', { name: 'Back to song' }).click();
+    await page.getByRole('link', { name: 'The morning train is waiting.' }).click();
+    await expect(page.getByText('Attempts for this phrase: 3.')).toBeVisible();
   } finally {
     server.close();
   }
@@ -315,7 +325,7 @@ test('highlights the words of the phrase while the learner repeats them', async 
 });
 
 test('replays the phrase at any time', async ({ page }) => {
-  const { server, origin } = await startServer({ heard: 'THE MORNING TRAIN IS WAITING' });
+  const { server, origin } = await startServer({ heard: 'THE MORNING TRAIN' });
 
   try {
     await replaceMicrophone(page);
@@ -362,7 +372,7 @@ test('replays the phrase at any time', async ({ page }) => {
 });
 
 test('continues the recording after the phone interrupts the microphone', async ({ page }) => {
-  const { server, origin } = await startServer({ heard: 'THE MORNING TRAIN IS WAITING' });
+  const { server, origin } = await startServer({ heard: 'THE MORNING TRAIN IS' });
 
   try {
     await replaceMicrophone(page);
@@ -374,7 +384,7 @@ test('continues the recording after the phone interrupts the microphone', async 
 
     await readLog(page, (log) => log.suspendAudio());
     // Words appear only when samples arrive again.
-    await expect(highlighted).toHaveCount(5);
+    await expect(highlighted).toHaveCount(4);
     await expect(status).toHaveText(/^Your turn/);
 
     await readLog(page, (log) => log.endTrack());
@@ -383,7 +393,7 @@ test('continues the recording after the phone interrupts the microphone', async 
     await expect(page.getByRole('alert')).toHaveCount(0);
 
     await page.getByRole('button', { name: 'OK' }).click();
-    await expect(page.getByText('5 of 5 words matched')).toBeVisible();
+    await expect(page.getByText('4 of 5 words matched')).toBeVisible();
     expect(await readLog(page, (log) => log.openTracks())).toBe(0);
   } finally {
     server.close();
@@ -576,9 +586,9 @@ test('finishes after the learner stops speaking and closes the microphone on lea
     await expect(page.getByRole('button', { name: 'OK' })).toBeEnabled();
     await page.waitForTimeout(700);
     await readLog(page, (log) => log.setLevel(0));
-    await expect(page.getByText('5 of 5 words matched')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Phrase 2 of 2' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Try again' }).click();
+    await readLog(page, (log) => log.setLevel(0.3));
     await expect(page.getByRole('button', { name: 'OK' })).toBeEnabled();
     expect(await readLog(page, (log) => log.openTracks())).toBe(1);
     await page.getByRole('link', { name: 'Back to song' }).click();
