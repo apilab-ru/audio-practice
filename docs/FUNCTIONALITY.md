@@ -77,7 +77,7 @@ The code owns the exact interfaces. FastAPI generates the OpenAPI schema, and
 
 **SHD-05.** **Try again** records another attempt without playback. **Replay phrase** discards the current recording, plays the phrase, and records again. **Next phrase** or **Skip** starts the next phrase at once. The last phrase offers **Start over**.
 
-**SHD-06.** Before it plays a phrase, including after automatic advance, the app closes the microphone and suspends its audio processing until the next recording. With the system default microphone it waits for two seconds to give Bluetooth headphones time to return to stereo. With a separate microphone selected in Settings, it waits one second on automatic advance. Other playback with a separate microphone starts after the microphone closes. On automatic advance the player moves to the new phrase before starting playback.
+**SHD-06.** Before it plays a phrase, including after automatic advance, the app closes the microphone and suspends its audio processing until the next recording. Bluetooth headphones change from stereo to headset mode while their microphone is open. When the browser shows this change, the app waits until stereo returns, for five seconds at most. When the browser shows no change, the app waits for two seconds with the system default microphone. With a separate microphone selected in Settings, it waits at least one second on automatic advance. Other playback with a separate microphone starts after the microphone closes, unless the browser shows the change. On automatic advance the player moves to the new phrase before starting playback.
 
 **SHD-07.** If no words are recognized, the app asks the learner to try again and does not save an attempt.
 
@@ -87,7 +87,7 @@ The code owns the exact interfaces. FastAPI generates the OpenAPI schema, and
 
 **SHD-10.** On a computer, Space starts or ends a recording, R replays the phrase, and the right arrow opens the next phrase.
 
-**SHD-11.** In the result, the learner can select a word of the phrase to hear its [clip](#12-word-clips). This works for matched, different, and missing words, and without a network. A word without a clip is plain text. A new word, a new recording, or another phrase stops the clip.
+**SHD-11.** In the result, the learner can select a word of the phrase to hear its [clip](#12-word-clips). This works for matched, different, and missing words, and without a network. A word without a clip is plain text. A word selected before the headphones return to stereo plays after the wait in SHD-06. A new word, a new recording, or another phrase stops the clip.
 
 ## 6. Karaoke
 

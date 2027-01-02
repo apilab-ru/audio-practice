@@ -54,6 +54,7 @@ const {
   cueAttempts,
   latestAttempt,
   spokenWords,
+  sound,
   prepareRecognizer,
   practice,
   finish,
@@ -67,7 +68,7 @@ const clipIds = computed(() => {
 
   return phase.value === 'result' && clips && clips.length === words?.length ? clips : NO_CLIPS;
 });
-const { playable, play: playWord } = useWordClips(clipIds);
+const { playable, play: playWord } = useWordClips(clipIds, sound);
 
 const canStart = computed(() => recognizerState.value === 'ready');
 const isWaiting = computed(() => ['ready', 'result', 'retry'].includes(phase.value));

@@ -614,6 +614,8 @@ test('plays the clip of a word of the phrase and stops it for a new recording', 
     expect(await clipIsPlaying()).toBe(false);
     await words.getByRole('button', { name: 'Play train, heard brain' }).click();
     await expect.poll(clipIsPlaying).toBe(true);
+    const elapsed = await readLog(page, (log) => performance.now() - log.closedAt);
+    expect(elapsed).toBeGreaterThanOrEqual(2_000);
     await context.setOffline(false);
 
     await page.getByRole('button', { name: 'Try again' }).click();

@@ -6,12 +6,13 @@ import { readMicrophonePreference } from '../../speech/microphone-devices';
 import { createSpeechRecognizer } from '../../speech/speech-recognizer';
 import { playCue, unlockPlayer } from '../audio/cue-player';
 import { recordPhrase, type PhraseRecording } from '../audio/phrase-recorder';
+import { createSoundRecovery, type SoundReadiness } from '../audio/sound-recovery';
 import type { PracticeAttempt } from '../models/practice-attempt';
 import { matchWords, type WordResult } from '../models/word-match';
 import { loadProgress, saveAttempt, saveCurrentCue } from '../storage/practice-progress';
 
 const LIVE_DECODE_LIMIT_MS = 1_000;
-// Bluetooth headphones need this time to return from headset mode to stereo.
+// Wait this long for stereo when the browser does not show the mode of the headphones.
 const STEREO_SWITCH_MS = 2_000;
 const SEPARATE_INPUT_ADVANCE_MS = 1_000;
 
@@ -42,6 +43,7 @@ interface ShadowPractice {
   cueAttempts: ComputedRef<PracticeAttempt[]>;
   latestAttempt: ComputedRef<PracticeAttempt | undefined>;
   spokenWords: ComputedRef<WordResult[]>;
+  sound: SoundReadiness;
   prepareRecognizer: () => Promise<void>;
   practice: (withPlayback: boolean) => Promise<void>;
   finish: () => void;
@@ -117,10 +119,10 @@ export function useShadowPractice(
   });
 
   const recognizer = createSpeechRecognizer();
+  const sound = createSoundRecovery();
   let microphone: Microphone | undefined;
   let round: AbortController | undefined;
   let finishRecording: (() => void) | undefined;
-  let microphoneOpen = false;
   let microphoneClosed: Promise<void> = Promise.resolve();
   let microphoneClosedAt = -Infinity;
   let usedSeparateInput = false;
@@ -227,7 +229,7 @@ export function useShadowPractice(
     signal: AbortSignal,
   ): Promise<PhraseRecording> {
     const separateInput = Boolean(readMicrophonePreference());
-    microphoneOpen = true;
+    sound.watch();
     const recording = recordPhrase(source, signal, {
       started: (finish): void => {
         finishRecording = finish;
@@ -236,9 +238,10 @@ export function useShadowPractice(
       progressed: followWords(phrase, signal),
     }).finally(async (): Promise<void> => {
       await source.suspend();
-      microphoneOpen = false;
       microphoneClosedAt = performance.now();
       usedSeparateInput = separateInput;
+
+      if (!disposed) sound.recover(separateInput ? 0 : STEREO_SWITCH_MS);
     });
     microphoneClosed = recording.then(
       (): undefined => undefined,
@@ -248,21 +251,20 @@ export function useShadowPractice(
     return recording;
   }
 
-  /** Find how much of the wait after recording still applies to this playback. */
-  function remainingPlaybackWait(automatic: boolean): number {
-    let delay = STEREO_SWITCH_MS;
+  /** Find how much of the pause before automatic advance remains with a separate input. */
+  function remainingAdvancePause(automatic: boolean): number {
+    if (!automatic || !usedSeparateInput) return 0;
 
-    if (usedSeparateInput) delay = automatic ? SEPARATE_INPUT_ADVANCE_MS : 0;
-
-    return microphoneClosedAt + delay - performance.now();
+    return microphoneClosedAt + SEPARATE_INPUT_ADVANCE_MS - performance.now();
   }
 
-  /** Wait for capture to close and give the audio output time to settle. */
+  /** Wait for capture to close and for the headphones to return to stereo. */
   async function waitForPlayback(automatic: boolean, signal: AbortSignal): Promise<void> {
     phase.value = 'switching';
     await microphoneClosed;
+    await sound.ready();
     signal.throwIfAborted();
-    const remaining = remainingPlaybackWait(automatic);
+    const remaining = remainingAdvancePause(automatic);
 
     if (remaining > 0) await pause(Math.ceil(remaining), signal);
   }
@@ -289,7 +291,7 @@ export function useShadowPractice(
       if (!withPlayback && !isLastCue.value) unlockPlayer(player.value);
 
       if (withPlayback) {
-        if (microphoneOpen || remainingPlaybackWait(automatic) > 0) {
+        if (!sound.isReady() || remainingAdvancePause(automatic) > 0) {
           if (!automatic) unlockPlayer(player.value);
 
           await waitForPlayback(automatic, signal);
@@ -386,6 +388,7 @@ export function useShadowPractice(
     document.removeEventListener('visibilitychange', pauseWhenHidden);
     cancelRound();
     microphone?.close();
+    sound.close();
     recognizer.close();
     URL.revokeObjectURL(audioUrl.value);
   });
@@ -405,6 +408,7 @@ export function useShadowPractice(
     cueAttempts,
     latestAttempt,
     spokenWords,
+    sound,
     prepareRecognizer,
     practice,
     finish,
