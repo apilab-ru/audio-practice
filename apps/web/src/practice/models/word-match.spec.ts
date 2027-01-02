@@ -83,6 +83,23 @@ describe('matchWords', () => {
     expect(describeMatch('a cat', 'cat')).toEqual(['missing a', 'match cat cat']);
   });
 
+  it('credits the intact part of a merged token with a spelling difference', () => {
+    expect(describeMatch('The reaper takes', 'the repertakes')).toEqual([
+      'match The the',
+      'different reaper reper',
+      'match takes takes',
+    ]);
+    expect(describeMatch('morning train', 'morningbrain')).toEqual([
+      'match morning morning',
+      'different train brain',
+    ]);
+    expect(
+      matchWords('red train', 'redplane')
+        .map(({ kind }) => kind)
+        .sort(),
+    ).toEqual(['different', 'missing']);
+  });
+
   it('marks every word as missing when nothing was heard', () => {
     expect(describeMatch('Watch it', '')).toEqual(['missing Watch', 'missing it']);
   });

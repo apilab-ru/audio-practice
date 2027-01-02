@@ -9,6 +9,7 @@ export type IconName =
   | 'languages'
   | 'mic'
   | 'search'
+  | 'settings'
   | 'upload-cloud'
   | 'volume';
 

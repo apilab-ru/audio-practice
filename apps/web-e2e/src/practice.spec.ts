@@ -34,7 +34,10 @@ const contentTypes: Record<string, string> = {
 const PREDICTABLE_RECOGNIZER = `
 self.onmessage = async ({ data }) => {
   if (data.type === 'prepare') {
-    self.postMessage({ type: 'ready', bytes: 1 });
+    const response = await fetch('/test/recognition-ready');
+    self.postMessage(response.ok
+      ? { type: 'ready', bytes: 1 }
+      : { type: 'error', message: 'Recognition unavailable' });
   } else {
     const response = await fetch('/test/transcript');
     self.postMessage({ type: 'result', text: await response.text() });
@@ -44,16 +47,21 @@ self.onmessage = async ({ data }) => {
 interface MicrophoneLog {
   playerWasPaused: boolean[];
   positions: number[];
+  requestedDevices: string[];
+  playRequests: { position: number; seeking: boolean; captureState?: AudioContextState }[];
   closedAt: number;
   playedAt: number;
   openTracks: () => number;
   suspendAudio: () => Promise<void>;
   endTrack: () => void;
   setLevel: (level: number) => void;
+  releaseSamples: () => void;
+  disconnectBuiltIn: () => void;
 }
 
 interface SpokenText {
   heard: string;
+  prepare?: () => Promise<boolean>;
 }
 
 type WordClips = Record<string, (string | null)[]>;
@@ -61,6 +69,7 @@ type WordClips = Record<string, (string | null)[]>;
 /** Serve the production app, one lesson, and the predictable recognizer. */
 async function startServer(
   speech: SpokenText,
+  cues = lesson.cues,
   wordClips: WordClips = {},
 ): Promise<{ server: Server; origin: string }> {
   const audio = await readFile(join(workspaceRoot, 'apps/api/demo/morning-train.mp3'));
@@ -70,7 +79,7 @@ async function startServer(
     if (path === '/api/songs/practice-example') {
       response
         .writeHead(200, { 'Content-Type': 'application/json' })
-        .end(JSON.stringify({ ...lesson, wordClips }));
+        .end(JSON.stringify({ ...lesson, cues, wordClips }));
     } else if (path.startsWith('/api/word-clips/')) {
       response.writeHead(200, { 'Content-Type': 'audio/mpeg' }).end(audio);
     } else if (path === '/api/songs/practice-example/media/') {
@@ -83,6 +92,9 @@ async function startServer(
         .end(speechModelFiles[path]);
     } else if (path === '/test/transcript') {
       response.writeHead(200, { 'Content-Type': 'text/plain' }).end(speech.heard);
+    } else if (path === '/test/recognition-ready') {
+      const ready = await speech.prepare?.();
+      response.writeHead(ready === false ? 503 : 200, { 'Cache-Control': 'no-store' }).end();
     } else {
       const asset = path === '/' ? '/index.html' : path;
 
@@ -105,15 +117,19 @@ async function startServer(
 }
 
 /** Replace the hardware microphone with a tone and log the player state at each opening. */
-async function replaceMicrophone(page: Page): Promise<void> {
-  await page.addInitScript((): void => {
+async function replaceMicrophone(page: Page, holdSamples = false): Promise<void> {
+  await page.addInitScript((samplesHeld): void => {
     const tracks: MediaStreamTrack[] = [];
     let level = 0.3;
     let gain: GainNode | undefined;
     let appAudio: BaseAudioContext | undefined;
+    let accessGranted = false;
+    let builtInAvailable = true;
     const log: MicrophoneLog = {
       playerWasPaused: [],
       positions: [],
+      requestedDevices: [],
+      playRequests: [],
       closedAt: 0,
       playedAt: 0,
       openTracks: () => tracks.filter(({ readyState }) => readyState === 'live').length,
@@ -129,8 +145,25 @@ async function replaceMicrophone(page: Page): Promise<void> {
 
         if (gain) gain.gain.value = value;
       },
+      releaseSamples: () => {
+        samplesHeld = false;
+      },
+      disconnectBuiltIn: () => {
+        builtInAvailable = false;
+        navigator.mediaDevices.dispatchEvent(new Event('devicechange'));
+      },
     };
     Object.assign(window, { microphoneLog: log });
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (): Promise<void> {
+      log.playRequests.push({
+        position: this.currentTime,
+        seeking: this.seeking,
+        captureState: appAudio?.state,
+      });
+
+      return play.call(this);
+    };
     document.addEventListener(
       'playing',
       (): void => {
@@ -142,10 +175,37 @@ async function replaceMicrophone(page: Page): Promise<void> {
       constructor(context: BaseAudioContext, name: string) {
         super(context, name);
         appAudio = context;
+        if (samplesHeld) {
+          this.port.addEventListener('message', (event): void => {
+            if (samplesHeld) event.stopImmediatePropagation();
+          });
+        }
       }
     };
+    MediaDevices.prototype.enumerateDevices = async (): Promise<MediaDeviceInfo[]> => {
+      if (!accessGranted) return [];
+
+      const inputs = [{ deviceId: 'headset', label: 'Bluetooth headset' }];
+
+      if (builtInAvailable) inputs.unshift({ deviceId: 'built-in', label: 'Built-in microphone' });
+
+      return inputs.map(
+        (input) => ({ ...input, kind: 'audioinput', groupId: '' }) as MediaDeviceInfo,
+      );
+    };
     // WebKit can drop a function that is set on navigator.mediaDevices itself.
-    MediaDevices.prototype.getUserMedia = async (): Promise<MediaStream> => {
+    MediaDevices.prototype.getUserMedia = async (constraints): Promise<MediaStream> => {
+      const exact = (constraints?.audio as MediaTrackConstraints | undefined)?.deviceId as
+        | { exact?: string }
+        | undefined;
+      const deviceId = exact?.exact ?? '';
+      log.requestedDevices.push(deviceId);
+
+      if (deviceId === 'built-in' && !builtInAvailable) {
+        throw new DOMException('Input unavailable', 'OverconstrainedError');
+      }
+
+      accessGranted = true;
       const player = document.querySelector('audio');
       log.playerWasPaused.push(player?.paused ?? false);
       log.positions.push(player?.currentTime ?? -1);
@@ -166,7 +226,7 @@ async function replaceMicrophone(page: Page): Promise<void> {
 
       return output.stream;
     };
-  });
+  }, holdSamples);
 }
 
 /** Read a value from the microphone log in the page. */
@@ -235,8 +295,8 @@ test('scores phrases, advances on a full match, and restores progress', async ({
     await expect(page.getByText('The morning train is waiting.')).toBeVisible();
     expect(await readLog(page, (log) => log.playerWasPaused)).toEqual([true]);
     const [stoppedAt] = await readLog(page, (log) => log.positions);
-    expect(stoppedAt).toBeGreaterThan(1.3);
-    expect(stoppedAt).toBeLessThan(1.9);
+    expect(stoppedAt).toBeGreaterThanOrEqual(1.2);
+    expect(stoppedAt).toBeLessThan(1.35);
 
     await ok.click();
     await expect(page.getByText('5 of 5 words matched')).toBeVisible();
@@ -269,8 +329,8 @@ test('scores phrases, advances on a full match, and restores progress', async ({
     await expect(page.getByRole('status')).toHaveText('Listen…');
     await expect(ok).toBeEnabled();
     const position = (await readLog(page, (log) => log.positions)).at(-1);
-    expect(position).toBeGreaterThan(4.3);
-    expect(position).toBeLessThan(4.9);
+    expect(position).toBeGreaterThanOrEqual(4.2);
+    expect(position).toBeLessThan(4.35);
     await expect.poll(() => readStoredCue(page)).toBe('2');
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Phrase 2 of 2' })).toBeVisible();
@@ -279,13 +339,21 @@ test('scores phrases, advances on a full match, and restores progress', async ({
     speech.heard = 'THE MORNING TRAIN IS WAITING';
     await page.getByRole('button', { name: 'Start over' }).click();
     await expect(page.getByRole('status')).toHaveText('Listen…');
+    await expect(ok).toBeEnabled();
+    const playCount = await readLog(page, (log) => log.playRequests.length);
     await ok.click();
     await expect(page.getByRole('heading', { name: 'Phrase 2 of 2' })).toBeVisible();
+    await expect(page.getByRole('status')).toHaveText('Getting the sound ready…');
+    expect(await readLog(page, (log) => log.openTracks())).toBe(0);
     await expect(page.getByRole('status')).toHaveText('Listen…');
     await expect
       .poll(() => readLog(page, (log) => log.playedAt - log.closedAt))
-      .toBeGreaterThan(950);
+      .toBeGreaterThanOrEqual(2_000);
     await expect(ok).toBeEnabled();
+    const calls = await readLog(page, (log) => log.playRequests);
+    expect(calls.slice(playCount)).toEqual([
+      { position: 3, seeking: false, captureState: 'suspended' },
+    ]);
     await expect.poll(() => readStoredCue(page)).toBe('2');
 
     speech.heard = 'WE HAVE TIME TO FIND A SEAT';
@@ -296,6 +364,101 @@ test('scores phrases, advances on a full match, and restores progress', async ({
     await page.getByRole('link', { name: 'Back to song' }).click();
     await page.getByRole('link', { name: 'The morning train is waiting.' }).click();
     await expect(page.getByText('Attempts for this phrase: 3.')).toBeVisible();
+  } finally {
+    server.close();
+  }
+});
+
+test('advances after a recognized “out of” and keeps the extra word in the result', async ({
+  page,
+}) => {
+  const first = { ...lesson.cues[0], text: 'We ran out the door.' };
+  const { server, origin } = await startServer({ heard: 'WE RAN OUT OF THE DOOR' }, [
+    first,
+    lesson.cues[1],
+  ]);
+
+  try {
+    await replaceMicrophone(page);
+    await openPractice(page, origin);
+    await page.getByRole('button', { name: 'Listen and repeat' }).click();
+    const ok = page.getByRole('button', { name: 'OK' });
+    await expect(ok).toBeEnabled();
+
+    await ok.click();
+    await expect(page.getByRole('heading', { name: 'Phrase 2 of 2' })).toBeVisible();
+    await expect(ok).toBeEnabled();
+
+    await page.getByRole('link', { name: 'Back to song' }).click();
+    await page.getByRole('link', { name: /We ran out the door/ }).click();
+    await expect(page.getByText('5 of 5 words matched')).toBeVisible();
+    const words = page.getByRole('list', { name: 'Word matching' }).getByRole('listitem');
+    await expect(words.nth(3)).toHaveText(/^\s*of\s*extra word\s*$/);
+  } finally {
+    server.close();
+  }
+});
+
+test('uses the microphone chosen in Settings and the shorter automatic advance delay', async ({
+  page,
+}) => {
+  const { server, origin } = await startServer({ heard: 'THE MORNING TRAIN IS WAITING' });
+
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await replaceMicrophone(page);
+    await page.goto(`${origin}/#/catalog`);
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    const input = page.getByRole('combobox', { name: 'Microphone input' });
+    await expect(input).toHaveValue('');
+    expect(await readLog(page, (log) => log.requestedDevices)).toEqual([]);
+    await page.getByRole('button', { name: 'Allow microphone access' }).click();
+    await input.selectOption({ label: 'Built-in microphone' });
+    expect(await readLog(page, (log) => log.openTracks())).toBe(0);
+    await page.reload();
+    await expect(input).toHaveValue('built-in');
+
+    await openPractice(page, origin);
+    await page.getByRole('button', { name: 'Listen and repeat' }).click();
+    const ok = page.getByRole('button', { name: 'OK' });
+    await expect(ok).toBeEnabled();
+    await ok.click();
+    await expect(page.getByRole('heading', { name: 'Phrase 2 of 2' })).toBeVisible();
+    await expect(ok).toBeEnabled();
+    const elapsed = await readLog(page, (log) => log.playedAt - log.closedAt);
+    expect(elapsed).toBeGreaterThanOrEqual(1_000);
+    expect(elapsed).toBeLessThan(2_000);
+    expect(await readLog(page, (log) => log.playRequests.at(-1)?.captureState)).toBe('suspended');
+    expect(await readLog(page, (log) => log.requestedDevices)).toEqual(['built-in', 'built-in']);
+
+    await page.getByRole('link', { name: 'Back to song' }).click();
+    await page.getByRole('link', { name: 'Karaoke' }).click();
+    await page.getByRole('button', { name: 'Start singing' }).click();
+    await expect(page.getByRole('button', { name: 'Pause' })).toBeEnabled();
+    expect(await readLog(page, (log) => log.requestedDevices)).toEqual([
+      'built-in',
+      'built-in',
+      'built-in',
+    ]);
+    await page.getByRole('button', { name: 'Pause' }).click();
+    await readLog(page, (log) => log.disconnectBuiltIn());
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByRole('alert')).toContainText('The selected microphone is unavailable');
+    expect(await readLog(page, (log) => log.requestedDevices)).toEqual([
+      'built-in',
+      'built-in',
+      'built-in',
+      'built-in',
+    ]);
+
+    await page.goto(`${origin}/#/settings`);
+    await expect(
+      input.getByRole('option', { name: 'Saved microphone (unavailable)' }),
+    ).toBeAttached();
+    await input.selectOption({ label: 'System default' });
+    await page.reload();
+    await expect(input).toHaveValue('');
   } finally {
     server.close();
   }
@@ -361,7 +524,7 @@ test('replays the phrase at any time', async ({ page }) => {
     await expect(status).toHaveText('Listen…');
     await expect
       .poll(() => readLog(page, (log) => log.playedAt - log.closedAt))
-      .toBeGreaterThan(950);
+      .toBeGreaterThanOrEqual(2_000);
     await expect(ok).toBeEnabled();
     expect(await readLog(page, (log) => log.playerWasPaused)).toEqual([true, true]);
     await ok.click();
@@ -480,6 +643,52 @@ test('shows a word heard as two words as one difference', async ({ page }) => {
   }
 });
 
+test.describe('touch devices', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test('waits for microphone samples before prompting the learner on mobile', async ({ page }) => {
+    const { server, origin } = await startServer({ heard: 'THE MORNINGBRAIN IS WAITING' });
+
+    try {
+      await replaceMicrophone(page, true);
+      await openPractice(page, origin);
+      const status = page.getByRole('status');
+      const ok = page.getByRole('button', { name: 'OK' });
+      await page.getByRole('button', { name: 'Listen and repeat' }).click();
+
+      await expect.poll(() => readLog(page, (log) => log.openTracks())).toBe(1);
+      await expect(status).toHaveText('Wait for the microphone to be ready…');
+      await expect(ok).toBeDisabled();
+      const [position] = await readLog(page, (log) => log.positions);
+      expect(position).toBeGreaterThanOrEqual(1.2);
+      expect(position).toBeLessThan(1.35);
+      await expect(page.getByRole('alert')).toHaveText('The microphone did not start. Try again.', {
+        timeout: 8_000,
+      });
+      expect(await readLog(page, (log) => log.openTracks())).toBe(0);
+
+      await page.getByRole('button', { name: 'Try again' }).click();
+      await expect(status).toHaveText('Wait for the microphone to be ready…');
+      await readLog(page, (log) => log.releaseSamples());
+      await expect(status).toHaveText(/^Your turn/);
+      await expect(ok).toBeEnabled();
+      await ok.click();
+
+      await expect(page.getByText('4 of 5 words matched')).toBeVisible();
+      const words = page.getByRole('list', { name: 'Word matching' }).getByRole('listitem');
+      await expect(words).toHaveText([
+        /The\s*matched/,
+        /morning\s*matched/,
+        /train\s*heard\s*brain/,
+        /is\s*matched/,
+        /waiting\s*matched/,
+      ]);
+    } finally {
+      server.close();
+    }
+  });
+});
+
 test('marks the current phrase in the subtitles and opens practice at any line', async ({
   page,
 }) => {
@@ -516,6 +725,49 @@ test('marks the current phrase in the subtitles and opens practice at any line',
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Phrase 2 of 2' })).toBeVisible();
   } finally {
+    server.close();
+  }
+});
+
+test('can retry speech recognition when opening a scored phrase from Downloads', async ({
+  page,
+}) => {
+  let finishPreparation: (ready: boolean) => void = (): void => undefined;
+  const preparation = new Promise<boolean>((resolve) => {
+    finishPreparation = resolve;
+  });
+  const speech: SpokenText = { heard: 'THE MORNING TRAIN' };
+  const { server, origin } = await startServer(speech);
+
+  try {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await replaceMicrophone(page);
+    await openPractice(page, origin);
+    await page.getByRole('button', { name: 'Listen and repeat' }).click();
+    await page.getByRole('button', { name: 'OK' }).click();
+    const score = page.getByText('3 of 5 words matched');
+    await expect(score).toBeVisible();
+
+    speech.prepare = (): Promise<boolean> => preparation;
+    await page.getByRole('link', { name: 'Downloads', exact: true }).click();
+    await page.getByRole('link', { name: /Morning Train/ }).click();
+    const lines = page.getByRole('list', { name: 'Phrases' });
+    await lines.getByRole('link', { name: /The morning train is waiting/ }).click();
+    await expect(score).toBeVisible();
+    await expect(page.getByRole('status')).toHaveText('Getting speech recognition ready…');
+    const replay = page.getByRole('button', { name: 'Replay phrase' });
+    await expect(replay).toBeDisabled();
+
+    finishPreparation(false);
+    await expect(page.getByRole('alert')).toContainText('Speech recognition could not be loaded');
+    speech.prepare = undefined;
+    await page.getByRole('button', { name: 'Load speech recognition' }).click();
+    await expect(replay).toBeEnabled();
+    await expect(score).toBeVisible();
+    await replay.click();
+    await expect(page.getByRole('button', { name: 'OK' })).toBeEnabled();
+  } finally {
+    finishPreparation(false);
     server.close();
   }
 });

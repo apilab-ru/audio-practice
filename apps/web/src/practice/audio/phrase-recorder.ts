@@ -3,6 +3,7 @@ import { joinSamples, type Samples } from '../../speech/samples';
 import { createFinishDetector, measureLevel } from './finish-detector';
 
 const LEVEL_FRAME_MS = 30;
+const FIRST_SAMPLES_TIMEOUT_MS = 5_000;
 const SILENCE_LIMIT_MS = 10_000;
 const RECORDING_LIMIT_MS = 45_000;
 const PROGRESS_INTERVAL_MS = 500;
@@ -26,8 +27,10 @@ export async function recordPhrase(
   { started, progressed }: RecordingEvents,
 ): Promise<PhraseRecording> {
   const blocks: Samples[] = [];
+  const pending: Samples[] = [];
   const detect = createFinishDetector();
   let capture: MicrophoneCapture | undefined;
+  let startupTimer: number | undefined;
   let frame: Samples[] = [];
   let frameMs = 0;
   let recordedMs = 0;
@@ -43,10 +46,22 @@ export async function recordPhrase(
   const abort = (): void => fail(signal.reason);
 
   const receive = (samples: Samples): void => {
-    if (!capture) return;
+    if (signal.aborted || !samples.length) return;
+
+    if (!capture) {
+      pending.push(samples);
+
+      return;
+    }
 
     const durationMs = (samples.length / capture.sampleRate) * 1000;
     blocks.push(samples);
+
+    if (blocks.length === 1) {
+      window.clearTimeout(startupTimer);
+      started(finish);
+    }
+
     frame.push(samples);
     frameMs += durationMs;
     recordedMs += durationMs;
@@ -75,11 +90,17 @@ export async function recordPhrase(
     );
     signal.throwIfAborted();
     signal.addEventListener('abort', abort);
-    started(finish);
+    startupTimer = window.setTimeout(
+      (): void => fail(new Error('The microphone did not start. Try again.')),
+      FIRST_SAMPLES_TIMEOUT_MS,
+    );
+    pending.forEach(receive);
+    pending.length = 0;
     await finished;
 
     return { samples: joinSamples(blocks), sampleRate: capture.sampleRate };
   } finally {
+    window.clearTimeout(startupTimer);
     signal.removeEventListener('abort', abort);
     capture?.stop();
   }

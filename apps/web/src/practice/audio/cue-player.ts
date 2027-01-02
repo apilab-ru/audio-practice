@@ -1,7 +1,5 @@
 const SEEK_TOLERANCE_SECONDS = 0.25;
-const END_TOLERANCE_SECONDS = 0.03;
-// Headphones play the sound late, and singers often hold the last word past the cue.
-const TAIL_SECONDS = 0.4;
+const CUE_TAIL_SECONDS = 0.2;
 const MIN_CHECK_MS = 10;
 const MAX_CHECK_MS = 250;
 
@@ -23,20 +21,35 @@ export async function playCue(
   player: HTMLAudioElement,
   cue: CueTimes,
   signal: AbortSignal,
+  automatic = false,
 ): Promise<void> {
   const start = cue.startMs / 1000;
-  const end = cue.endMs / 1000 + TAIL_SECONDS;
+  const end = cue.endMs / 1000 + CUE_TAIL_SECONDS;
+  const waitForSeek = automatic || player.played.length > 0;
   const stop = (): void => player.pause();
   // Stop at once, because the next round can start the same player in this tap.
   signal.addEventListener('abort', stop);
-  player.currentTime = start;
 
   try {
+    if (waitForSeek && player.readyState === HTMLMediaElement.HAVE_NOTHING) {
+      await waitForMedia(player, 'loadedmetadata', signal);
+      signal.throwIfAborted();
+    }
+
+    player.currentTime = start;
+
+    if (waitForSeek && player.seeking) {
+      await waitForMedia(player, 'seeked', signal);
+      signal.throwIfAborted();
+    }
+
     await player.play();
     signal.throwIfAborted();
 
-    // Some browsers ignore a seek that happens before the recording has loaded.
-    if (Math.abs(player.currentTime - start) > SEEK_TOLERANCE_SECONDS) player.currentTime = start;
+    // On the first tap, play before yielding so the browser grants playback permission.
+    if (!waitForSeek && Math.abs(player.currentTime - start) > SEEK_TOLERANCE_SECONDS) {
+      player.currentTime = start;
+    }
 
     await reachCueEnd(player, end, signal);
   } finally {
@@ -44,6 +57,36 @@ export async function playCue(
 
     if (!signal.aborted) stop();
   }
+}
+
+/** Wait for the player to reach the cue while keeping the round cancellable. */
+function waitForMedia(
+  player: HTMLAudioElement,
+  event: 'loadedmetadata' | 'seeked',
+  signal: AbortSignal,
+): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const finish = (settle: () => void): void => {
+      player.removeEventListener(event, ready);
+      player.removeEventListener('error', fail);
+      signal.removeEventListener('abort', cancel);
+      settle();
+    };
+    const ready = (): void => finish(resolve);
+    const fail = (): void =>
+      finish((): void => reject(new Error('Playback could not start. Try again.')));
+    const cancel = (): void => finish((): void => reject(signal.reason));
+
+    if (player.error) {
+      fail();
+
+      return;
+    }
+
+    player.addEventListener(event, ready);
+    player.addEventListener('error', fail);
+    signal.addEventListener('abort', cancel);
+  });
 }
 
 /** Wait for the playback position and fail if something else stops the player. */
@@ -55,18 +98,27 @@ function reachCueEnd(player: HTMLAudioElement, end: number, signal: AbortSignal)
       window.clearTimeout(timer);
       player.removeEventListener('pause', check);
       player.removeEventListener('error', fail);
+      player.removeEventListener('waiting', reportBuffering);
       signal.removeEventListener('abort', abort);
       settle();
     };
     const fail = (): void =>
       finish((): void => reject(new Error('Playback was interrupted. Try again.')));
     const abort = (): void => finish((): void => reject(signal.reason));
+    const reportBuffering = (): void => {
+      if (import.meta.env.DEV) {
+        console.warn('Shadow and Repeat is waiting for audio data.', {
+          position: player.currentTime,
+          readyState: player.readyState,
+        });
+      }
+    };
 
     /** Check more often as the end of the cue approaches. */
     function check(): void {
       const remaining = end - player.currentTime;
 
-      if (remaining <= END_TOLERANCE_SECONDS || player.ended) {
+      if (remaining <= 0 || player.ended) {
         finish(resolve);
       } else if (player.paused) {
         fail();
@@ -81,6 +133,7 @@ function reachCueEnd(player: HTMLAudioElement, end: number, signal: AbortSignal)
 
     player.addEventListener('pause', check);
     player.addEventListener('error', fail);
+    player.addEventListener('waiting', reportBuffering);
     signal.addEventListener('abort', abort);
     check();
   });

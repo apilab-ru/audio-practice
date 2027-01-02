@@ -34,6 +34,10 @@ const preview = isCatalogPreviewEnabled();
       <AppIcon name="upload-cloud" />
       Uploads
     </RouterLink>
+    <RouterLink :to="{ name: 'settings' }">
+      <AppIcon name="settings" />
+      Settings
+    </RouterLink>
     <div v-if="$slots.footer" class="app-navigation-footer">
       <slot name="footer" />
     </div>

@@ -1,3 +1,9 @@
+import {
+  describeMicrophoneProblem,
+  readMicrophonePreference,
+  requestMicrophoneStream,
+  stopMicrophoneStream,
+} from './microphone-devices';
 import type { Samples } from './samples';
 
 const START_TIMEOUT_MS = 5_000;
@@ -20,8 +26,10 @@ export interface Microphone {
    * Reports an interruption only when the microphone cannot be reconnected.
    */
   open: OpenMicrophone;
-  /** Resume audio processing during a tap, before the stream opens. */
+  /** Prepare audio processing during a tap, before the stream opens. */
   wake: () => void;
+  /** Suspend audio processing after capture so playback can use the output. */
+  suspend: () => Promise<void>;
   close: () => void;
 }
 
@@ -44,32 +52,6 @@ async function startContext(context: AudioContext, timeoutMs: number): Promise<v
   }
 }
 
-/** Ask the browser for the microphone. */
-function requestStream(): Promise<MediaStream> {
-  return navigator.mediaDevices.getUserMedia({
-    video: false,
-    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
-  });
-}
-
-/** Release the hardware behind a stream. */
-function stopStream(stream: MediaStream): void {
-  stream.getTracks().forEach((track) => track.stop());
-}
-
-/** Explain a rejected microphone request in terms the learner can act on. */
-function describeProblem(cause: unknown): Error {
-  if (cause instanceof DOMException && cause.name === 'NotAllowedError') {
-    return new Error('Allow microphone access in your browser, then try again.');
-  }
-
-  if (cause instanceof DOMException && cause.name === 'NotFoundError') {
-    return new Error('No microphone was found. Connect one, then try again.');
-  }
-
-  return cause instanceof Error ? cause : new Error('The microphone could not be opened.');
-}
-
 /** Prepare a microphone. Call this during a tap so that iOS allows audio processing. */
 export function createMicrophone(): Microphone {
   if (!navigator.mediaDevices?.getUserMedia) {
@@ -78,6 +60,7 @@ export function createMicrophone(): Microphone {
 
   let context: AudioContext | undefined;
   let worklet: Promise<void> | undefined;
+  let suspendedForPlayback = false;
 
   /** Reuse audio processing, or create it again after a failure. */
   const prepareContext = (): AudioContext => {
@@ -91,28 +74,60 @@ export function createMicrophone(): Microphone {
     void context?.close().catch((): undefined => undefined);
     context = undefined;
     worklet = undefined;
+    suspendedForPlayback = false;
+  };
+
+  /** Load the capture processor ahead of recording when the context is available. */
+  const prepareWorklet = (audio: AudioContext): Promise<void> => {
+    worklet ??= audio.audioWorklet
+      .addModule(`${import.meta.env.BASE_URL}speech-microphone.js`)
+      .catch((cause: unknown): never => {
+        if (context === audio) worklet = undefined;
+
+        throw cause;
+      });
+
+    return worklet;
   };
 
   const wake = (): void => {
-    void prepareContext()
-      .resume()
-      .catch((): undefined => undefined);
+    const audio = prepareContext();
+
+    if (!suspendedForPlayback) void audio.resume().catch((): undefined => undefined);
+
+    void prepareWorklet(audio).catch((): undefined => undefined);
+  };
+
+  /** Keep the capture context inactive until another recording opens. */
+  const suspend = async (): Promise<void> => {
+    const audio = context;
+
+    if (!audio) return;
+
+    suspendedForPlayback = true;
+
+    try {
+      await audio.suspend();
+    } catch {
+      if (context === audio) discardContext();
+    }
   };
 
   const open: OpenMicrophone = async (receive, interrupted) => {
     const audio = prepareContext();
+    const deviceId = readMicrophonePreference();
     let stream: MediaStream | undefined;
+    suspendedForPlayback = false;
 
     try {
-      stream = await requestStream();
+      stream = await requestMicrophoneStream(deviceId);
       await startContext(audio, START_TIMEOUT_MS);
-      worklet ??= audio.audioWorklet.addModule(`${import.meta.env.BASE_URL}speech-microphone.js`);
-      await worklet;
+      await prepareWorklet(audio);
     } catch (cause) {
-      if (stream) stopStream(stream);
+      if (stream) stopMicrophoneStream(stream);
 
       discardContext();
-      throw describeProblem(cause);
+      throw describeMicrophoneProblem(cause, deviceId);
     }
 
     const node = new AudioWorkletNode(audio, 'speech-microphone');
@@ -135,7 +150,7 @@ export function createMicrophone(): Microphone {
 
     const disconnect = (): void => {
       input.getTracks().forEach((track) => track.removeEventListener('ended', recover));
-      stopStream(input);
+      stopMicrophoneStream(input);
       source.disconnect();
     };
 
@@ -154,10 +169,10 @@ export function createMicrophone(): Microphone {
 
         if (inputEnded()) {
           disconnect();
-          const next = await requestStream();
+          const next = await requestMicrophoneStream(deviceId);
 
           if (stopped) {
-            stopStream(next);
+            stopMicrophoneStream(next);
 
             return;
           }
@@ -202,5 +217,5 @@ export function createMicrophone(): Microphone {
   // Audio processing must start during the tap that prepares the microphone.
   prepareContext();
 
-  return { open, wake, close: discardContext };
+  return { open, wake, suspend, close: discardContext };
 }
