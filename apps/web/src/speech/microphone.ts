@@ -20,7 +20,7 @@ export interface Microphone {
    * Reports an interruption only when the microphone cannot be reconnected.
    */
   open: OpenMicrophone;
-  /** Resume audio processing during a tap, before the stream opens. */
+  /** Prepare audio processing during a tap, before the stream opens. */
   wake: () => void;
   close: () => void;
 }
@@ -93,10 +93,23 @@ export function createMicrophone(): Microphone {
     worklet = undefined;
   };
 
+  /** Load the capture processor ahead of recording when the context is available. */
+  const prepareWorklet = (audio: AudioContext): Promise<void> => {
+    worklet ??= audio.audioWorklet
+      .addModule(`${import.meta.env.BASE_URL}speech-microphone.js`)
+      .catch((cause: unknown): never => {
+        if (context === audio) worklet = undefined;
+
+        throw cause;
+      });
+
+    return worklet;
+  };
+
   const wake = (): void => {
-    void prepareContext()
-      .resume()
-      .catch((): undefined => undefined);
+    const audio = prepareContext();
+    void audio.resume().catch((): undefined => undefined);
+    void prepareWorklet(audio).catch((): undefined => undefined);
   };
 
   const open: OpenMicrophone = async (receive, interrupted) => {
@@ -106,8 +119,7 @@ export function createMicrophone(): Microphone {
     try {
       stream = await requestStream();
       await startContext(audio, START_TIMEOUT_MS);
-      worklet ??= audio.audioWorklet.addModule(`${import.meta.env.BASE_URL}speech-microphone.js`);
-      await worklet;
+      await prepareWorklet(audio);
     } catch (cause) {
       if (stream) stopStream(stream);
 

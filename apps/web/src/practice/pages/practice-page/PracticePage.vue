@@ -12,7 +12,7 @@ const STATUS: Record<PracticePhase, string> = {
   ready: 'Listen to the phrase, then repeat it.',
   switching: 'Getting the sound ready…',
   playing: 'Listen…',
-  opening: 'Opening the microphone…',
+  opening: 'Wait for the microphone to be ready…',
   recording: 'Your turn. Repeat the phrase, then press OK.',
   checking: 'Checking your words…',
   result: 'Compare your words with the phrase.',

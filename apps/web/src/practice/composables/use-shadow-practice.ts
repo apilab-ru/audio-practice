@@ -11,7 +11,7 @@ import { loadProgress, saveAttempt, saveCurrentCue } from '../storage/practice-p
 
 const LIVE_DECODE_LIMIT_MS = 1_000;
 // Bluetooth headphones need this time to return from headset mode to stereo.
-const STEREO_SWITCH_MS = 1_000;
+const STEREO_SWITCH_MS = 2_000;
 
 export type LessonState = 'loading' | 'ready' | 'missing';
 export type RecognizerState = 'loading' | 'ready' | 'failed';
@@ -232,7 +232,8 @@ export function useShadowPractice(
     unlockPlayer(source);
     await microphoneClosed;
     signal.throwIfAborted();
-    await pause(Math.max(0, microphoneClosedAt + STEREO_SWITCH_MS - performance.now()), signal);
+    const remaining = microphoneClosedAt + STEREO_SWITCH_MS - performance.now();
+    await pause(Math.max(0, Math.ceil(remaining)), signal);
   }
 
   /** Record a phrase, with the original played first when requested. Call this during a tap. */

@@ -33,6 +33,7 @@ interface Step {
   cost: number;
   expectedCount: number;
   heardCount: number;
+  heardParts?: Word[];
 }
 
 /** Split a phrase at spaces and dashes and keep the separators for display. */
@@ -74,16 +75,51 @@ function measureChange(expected: Word[], heard: Word[]): number {
   return 1 + Math.round(difference * GAP_COST);
 }
 
+/** Split a merged token at an intact word and compare the remaining letters. */
+function splitMergedWord(first: Word, second: Word, merged: Word): Word[] | undefined {
+  const { key } = merged;
+
+  if (key === first.key + second.key) return undefined;
+
+  const candidates: string[][] = [];
+
+  if (key.startsWith(first.key)) candidates.push([first.key, key.slice(first.key.length)]);
+
+  if (key.endsWith(second.key)) candidates.push([key.slice(0, -second.key.length), second.key]);
+
+  let best: Word[] | undefined;
+  let bestDifference = Infinity;
+
+  for (const [left, right] of candidates) {
+    if (!left || !right) continue;
+
+    const difference = measureDifference(first.key, left) + measureDifference(second.key, right);
+
+    if (areSimilar(difference) && difference < bestDifference) {
+      best = [left, right].map((part) => ({ text: part, key: part }));
+      bestDifference = difference;
+    }
+  }
+
+  return best;
+}
+
 /** List the ways to continue the alignment from one position. */
 function listSteps(expected: Word[], heard: Word[], costs: number[][]): Step[] {
   const row = costs.length - 1 - expected.length;
   const column = costs[0].length - 1 - heard.length;
   const steps: Step[] = [];
-  const add = (cost: number, expectedCount: number, heardCount: number): void => {
+  const add = (
+    cost: number,
+    expectedCount: number,
+    heardCount: number,
+    heardParts?: Word[],
+  ): void => {
     steps.push({
       cost: cost + costs[row + expectedCount][column + heardCount],
       expectedCount,
       heardCount,
+      heardParts,
     });
   };
 
@@ -94,6 +130,16 @@ function listSteps(expected: Word[], heard: Word[], costs: number[][]): Step[] {
 
     if (count > 1 && heard.length && expected.length >= count) {
       add(measureChange(expected.slice(0, count), heard.slice(0, 1)), count, 1);
+    }
+  }
+
+  if (expected.length >= 2 && heard.length) {
+    const [first, second] = expected;
+    const parts = splitMergedWord(first, second, heard[0]);
+
+    if (parts) {
+      const cost = measureChange([first], [parts[0]]) + measureChange([second], [parts[1]]);
+      add(cost + 1, 2, 1, parts);
     }
   }
 
@@ -152,7 +198,13 @@ export function matchWords(expectedPhrase: string, heardPhrase: string): WordRes
   while (step) {
     const nextRow = row + step.expectedCount;
     const nextColumn = column + step.heardCount;
-    results.push(...describeStep(expected.slice(row, nextRow), heard.slice(column, nextColumn)));
+    if (step.heardParts) {
+      step.heardParts.forEach((part, index): void => {
+        results.push(...describeStep([expected[row + index]], [part]));
+      });
+    } else {
+      results.push(...describeStep(expected.slice(row, nextRow), heard.slice(column, nextColumn)));
+    }
     row = nextRow;
     column = nextColumn;
     step = plan[row][column];

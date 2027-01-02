@@ -50,6 +50,7 @@ interface MicrophoneLog {
   suspendAudio: () => Promise<void>;
   endTrack: () => void;
   setLevel: (level: number) => void;
+  releaseSamples: () => void;
 }
 
 interface SpokenText {
@@ -96,8 +97,8 @@ async function startServer(speech: SpokenText): Promise<{ server: Server; origin
 }
 
 /** Replace the hardware microphone with a tone and log the player state at each opening. */
-async function replaceMicrophone(page: Page): Promise<void> {
-  await page.addInitScript((): void => {
+async function replaceMicrophone(page: Page, holdSamples = false): Promise<void> {
+  await page.addInitScript((samplesHeld): void => {
     const tracks: MediaStreamTrack[] = [];
     let level = 0.3;
     let gain: GainNode | undefined;
@@ -120,6 +121,9 @@ async function replaceMicrophone(page: Page): Promise<void> {
 
         if (gain) gain.gain.value = value;
       },
+      releaseSamples: () => {
+        samplesHeld = false;
+      },
     };
     Object.assign(window, { microphoneLog: log });
     document.addEventListener(
@@ -133,6 +137,11 @@ async function replaceMicrophone(page: Page): Promise<void> {
       constructor(context: BaseAudioContext, name: string) {
         super(context, name);
         appAudio = context;
+        if (samplesHeld) {
+          this.port.addEventListener('message', (event): void => {
+            if (samplesHeld) event.stopImmediatePropagation();
+          });
+        }
       }
     };
     // WebKit can drop a function that is set on navigator.mediaDevices itself.
@@ -157,7 +166,7 @@ async function replaceMicrophone(page: Page): Promise<void> {
 
       return output.stream;
     };
-  });
+  }, holdSamples);
 }
 
 /** Read a value from the microphone log in the page. */
@@ -226,8 +235,8 @@ test('scores phrases, advances on a full match, and restores progress', async ({
     await expect(page.getByText('The morning train is waiting.')).toBeVisible();
     expect(await readLog(page, (log) => log.playerWasPaused)).toEqual([true]);
     const [stoppedAt] = await readLog(page, (log) => log.positions);
-    expect(stoppedAt).toBeGreaterThan(1.3);
-    expect(stoppedAt).toBeLessThan(1.9);
+    expect(stoppedAt).toBeGreaterThanOrEqual(1);
+    expect(stoppedAt).toBeLessThan(1.15);
 
     await ok.click();
     await expect(page.getByText('5 of 5 words matched')).toBeVisible();
@@ -260,8 +269,8 @@ test('scores phrases, advances on a full match, and restores progress', async ({
     await expect(page.getByRole('status')).toHaveText('Listen…');
     await expect(ok).toBeEnabled();
     const position = (await readLog(page, (log) => log.positions)).at(-1);
-    expect(position).toBeGreaterThan(4.3);
-    expect(position).toBeLessThan(4.9);
+    expect(position).toBeGreaterThanOrEqual(4);
+    expect(position).toBeLessThan(4.15);
     await expect.poll(() => readStoredCue(page)).toBe('2');
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Phrase 2 of 2' })).toBeVisible();
@@ -272,10 +281,12 @@ test('scores phrases, advances on a full match, and restores progress', async ({
     await expect(page.getByRole('status')).toHaveText('Listen…');
     await ok.click();
     await expect(page.getByRole('heading', { name: 'Phrase 2 of 2' })).toBeVisible();
+    await expect(page.getByRole('status')).toHaveText('Getting the sound ready…');
+    expect(await readLog(page, (log) => log.openTracks())).toBe(0);
     await expect(page.getByRole('status')).toHaveText('Listen…');
     await expect
       .poll(() => readLog(page, (log) => log.playedAt - log.closedAt))
-      .toBeGreaterThan(950);
+      .toBeGreaterThanOrEqual(2_000);
     await expect(ok).toBeEnabled();
     await expect.poll(() => readStoredCue(page)).toBe('2');
 
@@ -352,7 +363,7 @@ test('replays the phrase at any time', async ({ page }) => {
     await expect(status).toHaveText('Listen…');
     await expect
       .poll(() => readLog(page, (log) => log.playedAt - log.closedAt))
-      .toBeGreaterThan(950);
+      .toBeGreaterThanOrEqual(2_000);
     await expect(ok).toBeEnabled();
     expect(await readLog(page, (log) => log.playerWasPaused)).toEqual([true, true]);
     await ok.click();
@@ -417,6 +428,52 @@ test('shows a word heard as two words as one difference', async ({ page }) => {
   } finally {
     server.close();
   }
+});
+
+test.describe('touch devices', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test('waits for microphone samples before prompting the learner on mobile', async ({ page }) => {
+    const { server, origin } = await startServer({ heard: 'THE MORNINGBRAIN IS WAITING' });
+
+    try {
+      await replaceMicrophone(page, true);
+      await openPractice(page, origin);
+      const status = page.getByRole('status');
+      const ok = page.getByRole('button', { name: 'OK' });
+      await page.getByRole('button', { name: 'Listen and repeat' }).click();
+
+      await expect.poll(() => readLog(page, (log) => log.openTracks())).toBe(1);
+      await expect(status).toHaveText('Wait for the microphone to be ready…');
+      await expect(ok).toBeDisabled();
+      const [position] = await readLog(page, (log) => log.positions);
+      expect(position).toBeGreaterThanOrEqual(1.2);
+      expect(position).toBeLessThan(1.35);
+      await expect(page.getByRole('alert')).toHaveText('The microphone did not start. Try again.', {
+        timeout: 8_000,
+      });
+      expect(await readLog(page, (log) => log.openTracks())).toBe(0);
+
+      await page.getByRole('button', { name: 'Try again' }).click();
+      await expect(status).toHaveText('Wait for the microphone to be ready…');
+      await readLog(page, (log) => log.releaseSamples());
+      await expect(status).toHaveText(/^Your turn/);
+      await expect(ok).toBeEnabled();
+      await ok.click();
+
+      await expect(page.getByText('4 of 5 words matched')).toBeVisible();
+      const words = page.getByRole('list', { name: 'Word matching' }).getByRole('listitem');
+      await expect(words).toHaveText([
+        /The\s*matched/,
+        /morning\s*matched/,
+        /train\s*heard\s*brain/,
+        /is\s*matched/,
+        /waiting\s*matched/,
+      ]);
+    } finally {
+      server.close();
+    }
+  });
 });
 
 test('marks the current phrase in the subtitles and opens practice at any line', async ({

@@ -58,7 +58,7 @@ The code owns the exact interfaces. FastAPI generates the OpenAPI schema, and
 
 ## 5. Shadow and Repeat
 
-**SHD-01.** The app plays one phrase with its text, stops playback, and then opens the microphone. Playback ends 0.4 seconds after the phrase, because headphones play late and singers hold the last word.
+**SHD-01.** The app plays one phrase with its text, stops playback, and then opens the microphone. On touch-first devices, playback ends 0.2 seconds after the subtitle ends. On other devices, playback ends at the subtitle end time. The app shows **Your turn** and enables **OK** after the first microphone samples arrive. It keeps those samples in the recording. If no samples arrive within five seconds of opening the microphone, the app closes it and asks the learner to try again.
 
 **SHD-02.** The learner repeats the phrase at their own pace. Recording ends when one of these occurs:
 
@@ -75,7 +75,7 @@ The code owns the exact interfaces. FastAPI generates the OpenAPI schema, and
 
 **SHD-05.** **Try again** records another attempt without playback. **Replay phrase** discards the current recording, plays the phrase, and records again. **Next phrase** or **Skip** starts the next phrase at once. The last phrase offers **Start over**.
 
-**SHD-06.** Before playback, the app waits until the microphone has been closed for one second. Bluetooth headphones need this time to return to stereo.
+**SHD-06.** Before playback, including after automatic advance, the app waits until the microphone has been closed for two seconds. This gives Bluetooth headphones time to return to stereo.
 
 **SHD-07.** If no words are recognized, the app asks the learner to try again and does not save an attempt.
 
@@ -126,7 +126,7 @@ The code owns the exact interfaces. FastAPI generates the OpenAPI schema, and
 
 **WORD-02.** Matching ignores letter case, punctuation, and different spacing, such as `into` for `in to`.
 
-**WORD-03.** Several heard words count as one difference when together they resemble one expected word. Similar words show which letters differ.
+**WORD-03.** Several heard words count as one difference when together they resemble one expected word. When recognition joins two words and one is intact, the app can match the intact word and mark the other as different if its spelling is similar. Similar words show which letters differ.
 
 **WORD-04.** Extra words do not change the total number of words. The result describes word matching, not pronunciation, and tells the learner that recognition can mishear words.
 
