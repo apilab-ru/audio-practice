@@ -7,6 +7,7 @@ import { LoadingSkeleton } from '../../../shared/components/loading-skeleton';
 import { SpokenPhrase } from '../../components/spoken-phrase';
 import { WordResults } from '../../components/word-results';
 import { useShadowPractice, type PracticePhase } from '../../composables/use-shadow-practice';
+import { useWordClips, type ClipId } from '../../composables/use-word-clips';
 
 const STATUS: Record<PracticePhase, string> = {
   ready: 'Listen to the phrase, then repeat it.',
@@ -18,6 +19,8 @@ const STATUS: Record<PracticePhase, string> = {
   result: 'Compare your words with the phrase.',
   retry: 'Try the phrase again.',
 };
+
+const NO_CLIPS: readonly ClipId[] = [];
 
 const route = useRoute();
 const router = useRouter();
@@ -51,11 +54,21 @@ const {
   cueAttempts,
   latestAttempt,
   spokenWords,
+  sound,
   prepareRecognizer,
   practice,
   finish,
   openCue,
 } = useShadowPractice(songId, player, requestedCueId);
+
+// The list follows the words of the phrase. Ignore it when the two do not fit.
+const clipIds = computed(() => {
+  const clips = lesson.value?.wordClips?.[cue.value?.id ?? ''];
+  const words = latestAttempt.value?.words.filter(({ expected }) => expected !== undefined);
+
+  return phase.value === 'result' && clips && clips.length === words?.length ? clips : NO_CLIPS;
+});
+const { playable, play: playWord } = useWordClips(clipIds, sound);
 
 const canStart = computed(() => recognizerState.value === 'ready');
 const isWaiting = computed(() => ['ready', 'result', 'retry'].includes(phase.value));
@@ -182,7 +195,7 @@ watch(phase, async (): Promise<void> => {
           aria-labelledby="result-heading"
         >
           <h2 id="result-heading">Word matching</h2>
-          <WordResults :words="latestAttempt.words" />
+          <WordResults :words="latestAttempt.words" :playable="playable" @play="playWord" />
           <p class="shadow-practice-note">
             Attempts for this phrase: {{ cueAttempts.length }}. Recognition can mishear words.
           </p>

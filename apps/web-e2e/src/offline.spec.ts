@@ -228,3 +228,71 @@ test('never requests a cover for a song without one', async ({ page }) => {
     server.close();
   }
 });
+
+test('shares word clips between lessons and adds them to a lesson saved earlier', async ({
+  context,
+  page,
+}) => {
+  const audio = await readFile(join(workspaceRoot, 'apps/api/demo/morning-train.mp3'));
+  const [practice, phrase, song] = ['a', 'b', 'c'].map((letter) => letter.repeat(32));
+  const clipRequests: string[] = [];
+  const wordClips: Record<string, Record<string, (string | null)[]>> = {
+    'offline-example': {},
+    'second-example': { '1': [practice, null, song] },
+  };
+  const server = createServer(async (request, response): Promise<void> => {
+    const path = new URL(request.url ?? '/', 'http://localhost').pathname;
+    const songId = path.match(/^\/api\/songs\/([^/]+)/)?.[1];
+
+    if (path.startsWith('/api/word-clips/')) {
+      clipRequests.push(path.split('/')[3]);
+      response.writeHead(200, { 'Content-Type': 'audio/mpeg' }).end('clip');
+    } else if (songId && path.endsWith('/media/')) {
+      response.writeHead(200, { 'Content-Type': 'audio/mpeg' }).end(audio);
+    } else if (songId) {
+      const detail = {
+        ...lesson,
+        songId,
+        coverUrl: null,
+        media: { ...lesson.media, url: `/songs/${songId}/media/` },
+        wordClips: wordClips[songId],
+      };
+      response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(detail));
+    } else if (Object.hasOwn(speechModelFiles, path)) {
+      response.writeHead(200).end(speechModelFiles[path]);
+    } else {
+      void serveAsset(path, response);
+    }
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  try {
+    await page.goto(`${origin}/#/songs/offline-example`);
+    await page.getByRole('button', { name: 'Download for offline' }).click();
+    await expect(page.getByRole('status')).toHaveText('Ready offline');
+    expect(clipRequests).toEqual([]);
+
+    wordClips['offline-example'] = { '1': [practice, phrase, null] };
+    await page.reload();
+    await expect.poll(() => [...clipRequests].sort()).toEqual([practice, phrase]);
+
+    await page.goto(`${origin}/#/songs/second-example`);
+    await page.getByRole('button', { name: 'Download for offline' }).click();
+    await expect(page.getByRole('status')).toHaveText('Ready offline');
+    expect([...clipRequests].sort()).toEqual([practice, phrase, song]);
+
+    await page.getByRole('button', { name: 'Remove download' }).click();
+    await expect(page.getByRole('button', { name: 'Download for offline' })).toBeVisible();
+    await context.setOffline(true);
+    const statuses = await page.evaluate(
+      (ids) => Promise.all(ids.map(async (id) => (await fetch(`/api/word-clips/${id}/`)).status)),
+      [practice, phrase, song],
+    );
+    expect(statuses).toEqual([200, 200, 200]);
+  } finally {
+    await context.setOffline(false);
+    server.close();
+  }
+});

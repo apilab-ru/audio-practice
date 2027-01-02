@@ -64,10 +64,13 @@ interface SpokenText {
   prepare?: () => Promise<boolean>;
 }
 
+type WordClips = Record<string, (string | null)[]>;
+
 /** Serve the production app, one lesson, and the predictable recognizer. */
 async function startServer(
   speech: SpokenText,
   cues = lesson.cues,
+  wordClips: WordClips = {},
 ): Promise<{ server: Server; origin: string }> {
   const audio = await readFile(join(workspaceRoot, 'apps/api/demo/morning-train.mp3'));
   const server = createServer(async (request, response): Promise<void> => {
@@ -76,7 +79,9 @@ async function startServer(
     if (path === '/api/songs/practice-example') {
       response
         .writeHead(200, { 'Content-Type': 'application/json' })
-        .end(JSON.stringify({ ...lesson, cues }));
+        .end(JSON.stringify({ ...lesson, cues, wordClips }));
+    } else if (path.startsWith('/api/word-clips/')) {
+      response.writeHead(200, { 'Content-Type': 'audio/mpeg' }).end(audio);
     } else if (path === '/api/songs/practice-example/media/') {
       response.writeHead(200, { 'Content-Type': 'audio/mpeg' }).end(audio);
     } else if (path === '/speech-recognizer.js') {
@@ -563,6 +568,60 @@ test('continues the recording after the phone interrupts the microphone', async 
     await expect(page.getByText('4 of 5 words matched')).toBeVisible();
     expect(await readLog(page, (log) => log.openTracks())).toBe(0);
   } finally {
+    server.close();
+  }
+});
+
+test('plays the clip of a word of the phrase and stops it for a new recording', async ({
+  page,
+  context,
+}) => {
+  const clips = ['a', 'b', 'c', 'd'].map((letter) => letter.repeat(32));
+  const speech = { heard: 'MORNING BRAIN IS NOW WAITING' };
+  const { server, origin } = await startServer(speech, lesson.cues, { '1': [...clips, null] });
+
+  try {
+    await replaceMicrophone(page);
+    await page.addInitScript((): void => {
+      const players = new Set<HTMLMediaElement>();
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function (): Promise<void> {
+        // The song player is part of the page. The clip player is not.
+        if (!this.isConnected) players.add(this);
+
+        return play.call(this);
+      };
+      Object.assign(window, {
+        clipIsPlaying: () => [...players].some(({ paused, currentTime }) => !paused && currentTime),
+      });
+    });
+    const clipIsPlaying = (): Promise<boolean> =>
+      page.evaluate(() =>
+        Boolean((window as unknown as { clipIsPlaying: () => boolean }).clipIsPlaying()),
+      );
+    await openPractice(page, origin);
+    await page.getByRole('button', { name: 'Listen and repeat' }).click();
+    await page.getByRole('button', { name: 'OK' }).click();
+    await expect(page.getByText('3 of 5 words matched')).toBeVisible();
+
+    const words = page.getByRole('list', { name: 'Word matching' });
+    await expect(words.getByRole('button')).toHaveCount(4);
+    await expect(words.getByRole('button', { name: 'Play The, missing' })).toBeVisible();
+    await expect(words.getByRole('button', { name: 'Play morning, matched' })).toBeVisible();
+    await expect(words.getByRole('button', { name: /now|waiting/ })).toHaveCount(0);
+
+    await context.setOffline(true);
+    expect(await clipIsPlaying()).toBe(false);
+    await words.getByRole('button', { name: 'Play train, heard brain' }).click();
+    await expect.poll(clipIsPlaying).toBe(true);
+    const elapsed = await readLog(page, (log) => performance.now() - log.closedAt);
+    expect(elapsed).toBeGreaterThanOrEqual(2_000);
+    await context.setOffline(false);
+
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect.poll(clipIsPlaying).toBe(false);
+  } finally {
+    await context.setOffline(false);
     server.close();
   }
 });

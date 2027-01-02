@@ -24,7 +24,8 @@ Then build and start the services.
 docker compose -f deploy/compose.yaml up -d --build
 ```
 
-The build downloads the speech models and verifies their checksums. Migrations run
+The build downloads the speech models and the voice model and verifies their
+checksums. The worker uses about 750 MB of memory while it makes word clips. Migrations run
 before the API and worker start. Caddy gets the HTTPS certificate.
 
 ## Error monitoring
@@ -57,6 +58,9 @@ Run this command once after the first deployment. It skips existing songs.
 ```sh
 docker compose -f deploy/compose.yaml run --rm api python -m audio_practice.seed
 ```
+
+Add `--replace` to renew the recordings of demo lessons that already exist. Saved
+lessons keep the earlier recording until the learner downloads them again.
 
 ## Back up
 

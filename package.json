@@ -9,6 +9,7 @@
     "dev:worker": "nx run @audio-practice/api:worker",
     "db:up": "sh scripts/dev-db.sh up",
     "db:down": "sh scripts/dev-db.sh down",
+    "db:migrate": "nx run @audio-practice/api:migrate",
     "format": "prettier --write .",
     "lint": "nx run-many -t lint",
     "lint:fix": "nx run-many -t lint --fix --skip-nx-cache"
