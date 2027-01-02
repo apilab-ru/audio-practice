@@ -16,7 +16,7 @@ The code owns the exact interfaces. FastAPI generates the OpenAPI schema, and
 
 ## 2. Navigation
 
-**NAV-01.** The main navigation has Catalog, Downloads, and Uploads. The app opens Catalog when the device is online and Downloads when it is offline. Unknown addresses open Catalog.
+**NAV-01.** The main navigation has Catalog, Downloads, Uploads, and Settings. The app opens Catalog when the device is online and Downloads when it is offline. Unknown addresses open Catalog.
 
 **NAV-02.** On a wide screen, Catalog and Downloads show the list and the selected song side by side. On a narrow screen, a song opens on its own page.
 
@@ -58,7 +58,7 @@ The code owns the exact interfaces. FastAPI generates the OpenAPI schema, and
 
 ## 5. Shadow and Repeat
 
-**SHD-01.** The app plays one phrase with its text, stops playback, and then opens the microphone. On touch-first devices, playback ends 0.2 seconds after the subtitle ends. On other devices, playback ends at the subtitle end time. The app shows **Your turn** and enables **OK** after the first microphone samples arrive. It keeps those samples in the recording. If no samples arrive within five seconds of opening the microphone, the app closes it and asks the learner to try again.
+**SHD-01.** The app plays one phrase with its text, stops playback, and then opens the microphone. Playback ends 0.2 seconds after the subtitle ends. The app shows **Your turn** and enables **OK** after the first microphone samples arrive. It keeps those samples in the recording. If no samples arrive within five seconds of opening the microphone, the app closes it and asks the learner to try again.
 
 **SHD-02.** The learner repeats the phrase at their own pace. Recording ends when one of these occurs:
 
@@ -71,17 +71,17 @@ The code owns the exact interfaces. FastAPI generates the OpenAPI schema, and
 
 **SHD-03.** Words light up while the learner speaks. If the device recognizes too slowly, the live highlights stop for that phrase. The app still checks the full recording.
 
-**SHD-04.** The result follows the [word matching](#7-word-matching) rules. When the final check matches every word with no extra words, the app saves the attempt and starts the next phrase automatically. For other results and for the last phrase, the app shows how many words matched and the number of attempts for the phrase.
+**SHD-04.** The result follows the [word matching](#7-word-matching) rules. When the final check matches every word with no extra words, the app saves the attempt and starts the next phrase automatically. A single extra **of** between matched **out** and another matched word also allows automatic advance. The saved result still shows the extra word. For other results and for the last phrase, the app shows how many words matched and the number of attempts for the phrase.
 
 **SHD-05.** **Try again** records another attempt without playback. **Replay phrase** discards the current recording, plays the phrase, and records again. **Next phrase** or **Skip** starts the next phrase at once. The last phrase offers **Start over**.
 
-**SHD-06.** Before playback, including after automatic advance, the app waits until the microphone has been closed for two seconds. This gives Bluetooth headphones time to return to stereo.
+**SHD-06.** Before playback, including after automatic advance, the app closes the microphone and suspends its audio processing until the next recording. With the system default microphone it waits for two seconds to give Bluetooth headphones time to return to stereo. With a separate microphone selected in Settings, it waits one second on automatic advance. Other playback with a separate microphone starts after the microphone closes. On automatic advance the player moves to the new phrase before starting playback.
 
 **SHD-07.** If no words are recognized, the app asks the learner to try again and does not save an attempt.
 
 **SHD-08.** When the phone interrupts the microphone, the app reconnects it and continues the recording. It asks the learner to try again only if this fails. When the app moves to the background, the round stops.
 
-**SHD-09.** The device stores the attempts and the current phrase. After a reload, the lesson opens at that phrase and waits for a tap. If the browser refuses to store progress, practice continues and a message tells the learner.
+**SHD-09.** The device stores the attempts and the current phrase. After a reload, the lesson opens at that phrase and waits for a tap. The app shows when speech recognition is loading and offers a retry if it fails, even when a previous result is visible. If the browser refuses to store progress, practice continues and a message tells the learner.
 
 **SHD-10.** On a computer, Space starts or ends a recording, R replays the phrase, and the right arrow opens the next phrase.
 
@@ -205,3 +205,9 @@ The code owns the exact interfaces. FastAPI generates the OpenAPI schema, and
 **PRIV-05.** Production records 10% of traces. Other environments record all traces. Requests to other services do not contain trace headers.
 
 **PRIV-06.** Sentry receives a session recording only when an error occurs. The recording masks text and input and blocks media. It stops while the address contains search text.
+
+## 12. Settings
+
+**SET-01.** Settings lists the system default and microphones the browser makes available. The learner can grant microphone access from this page to show available inputs. The app releases the microphone after reading the list.
+
+**SET-02.** The choice stays in this browser and applies to Shadow and Repeat and Karaoke. The learner can choose a separate input, such as the built-in microphone, while using headphones for playback. When the selected input is unavailable, the app asks the learner to reconnect it or change the choice in Settings.

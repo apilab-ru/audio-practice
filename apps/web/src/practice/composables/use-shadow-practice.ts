@@ -2,6 +2,7 @@ import { computed, onMounted, onUnmounted, ref, type ComputedRef, type Ref } fro
 import { openSavedLesson } from '../../offline/api/offline-library';
 import type { LessonCue, OfflineLesson } from '../../offline/models/offline-lesson';
 import { createMicrophone, type Microphone } from '../../speech/microphone';
+import { readMicrophonePreference } from '../../speech/microphone-devices';
 import { createSpeechRecognizer } from '../../speech/speech-recognizer';
 import { playCue, unlockPlayer } from '../audio/cue-player';
 import { recordPhrase, type PhraseRecording } from '../audio/phrase-recorder';
@@ -12,6 +13,7 @@ import { loadProgress, saveAttempt, saveCurrentCue } from '../storage/practice-p
 const LIVE_DECODE_LIMIT_MS = 1_000;
 // Bluetooth headphones need this time to return from headset mode to stereo.
 const STEREO_SWITCH_MS = 2_000;
+const SEPARATE_INPUT_ADVANCE_MS = 1_000;
 
 export type LessonState = 'loading' | 'ready' | 'missing';
 export type RecognizerState = 'loading' | 'ready' | 'failed';
@@ -49,6 +51,27 @@ interface ShadowPractice {
 /** Read the message of a failure. */
 function describe(cause: unknown): string {
   return cause instanceof Error ? cause.message : 'Something went wrong. Try again.';
+}
+
+/** Accept an isolated “of” after “out” while keeping it in the saved result. */
+function allowsAutomaticAdvance(words: WordResult[]): boolean {
+  const differences = words.filter(({ kind }) => kind !== 'match');
+
+  if (!differences.length) return words.length > 0;
+
+  const [extra] = differences;
+
+  if (
+    differences.length !== 1 ||
+    extra.kind !== 'unexpected' ||
+    extra.heard?.toLowerCase() !== 'of'
+  ) {
+    return false;
+  }
+
+  const index = words.indexOf(extra);
+
+  return words[index - 1]?.expected?.toLowerCase() === 'out' && index < words.length - 1;
 }
 
 /** Wait for a period unless the round is cancelled. */
@@ -100,6 +123,7 @@ export function useShadowPractice(
   let microphoneOpen = false;
   let microphoneClosed: Promise<void> = Promise.resolve();
   let microphoneClosedAt = -Infinity;
+  let usedSeparateInput = false;
   let disposed = false;
 
   /** Keep practice available when the browser refuses to store progress. */
@@ -202,6 +226,7 @@ export function useShadowPractice(
     phrase: string,
     signal: AbortSignal,
   ): Promise<PhraseRecording> {
+    const separateInput = Boolean(readMicrophonePreference());
     microphoneOpen = true;
     const recording = recordPhrase(source, signal, {
       started: (finish): void => {
@@ -209,9 +234,11 @@ export function useShadowPractice(
         phase.value = 'recording';
       },
       progressed: followWords(phrase, signal),
-    }).finally((): void => {
+    }).finally(async (): Promise<void> => {
+      await source.suspend();
       microphoneOpen = false;
       microphoneClosedAt = performance.now();
+      usedSeparateInput = separateInput;
     });
     microphoneClosed = recording.then(
       (): undefined => undefined,
@@ -221,23 +248,27 @@ export function useShadowPractice(
     return recording;
   }
 
-  /** Check whether headphones can still be in headset mode after a recording. */
-  function needsStereoSwitch(): boolean {
-    return microphoneOpen || performance.now() - microphoneClosedAt < STEREO_SWITCH_MS;
+  /** Find how much of the wait after recording still applies to this playback. */
+  function remainingPlaybackWait(automatic: boolean): number {
+    let delay = STEREO_SWITCH_MS;
+
+    if (usedSeparateInput) delay = automatic ? SEPARATE_INPUT_ADVANCE_MS : 0;
+
+    return microphoneClosedAt + delay - performance.now();
   }
 
-  /** Wait until the microphone is closed and headphones have returned to stereo. */
-  async function switchToStereo(source: HTMLAudioElement, signal: AbortSignal): Promise<void> {
+  /** Wait for capture to close and give the audio output time to settle. */
+  async function waitForPlayback(automatic: boolean, signal: AbortSignal): Promise<void> {
     phase.value = 'switching';
-    unlockPlayer(source);
     await microphoneClosed;
     signal.throwIfAborted();
-    const remaining = microphoneClosedAt + STEREO_SWITCH_MS - performance.now();
-    await pause(Math.max(0, Math.ceil(remaining)), signal);
+    const remaining = remainingPlaybackWait(automatic);
+
+    if (remaining > 0) await pause(Math.ceil(remaining), signal);
   }
 
   /** Record a phrase, with the original played first when requested. Call this during a tap. */
-  async function practice(withPlayback: boolean): Promise<void> {
+  async function practice(withPlayback: boolean, automatic = false): Promise<void> {
     const target = cue.value;
 
     if (!target || !player.value) return;
@@ -251,16 +282,21 @@ export function useShadowPractice(
 
     try {
       microphone ??= createMicrophone();
-      microphone.wake();
+
+      if (!automatic) microphone.wake();
 
       // A retry can be the first tap after a reload. Unlock playback for automatic advance.
       if (!withPlayback && !isLastCue.value) unlockPlayer(player.value);
 
       if (withPlayback) {
-        if (needsStereoSwitch()) await switchToStereo(player.value, signal);
+        if (microphoneOpen || remainingPlaybackWait(automatic) > 0) {
+          if (!automatic) unlockPlayer(player.value);
+
+          await waitForPlayback(automatic, signal);
+        }
 
         phase.value = 'playing';
-        await playCue(player.value, target, signal);
+        await playCue(player.value, target, signal, automatic);
       }
 
       phase.value = 'opening';
@@ -291,12 +327,8 @@ export function useShadowPractice(
       attempts.value.push(attempt);
       void store(saveAttempt(attempt));
 
-      if (
-        !isLastCue.value &&
-        attempt.words.length &&
-        attempt.words.every(({ kind }) => kind === 'match')
-      ) {
-        openCue(cueIndex.value + 1);
+      if (!isLastCue.value && allowsAutomaticAdvance(attempt.words)) {
+        openCue(cueIndex.value + 1, true);
 
         return;
       }
@@ -317,7 +349,7 @@ export function useShadowPractice(
   }
 
   /** Move to another cue, remember it and start it at once. */
-  function openCue(index: number): void {
+  function openCue(index: number, automatic = false): void {
     const target = cues.value[index];
 
     if (!target) return;
@@ -328,7 +360,7 @@ export function useShadowPractice(
     phase.value = latestAttempt.value ? 'result' : 'ready';
     void store(saveCurrentCue(songId, target.id));
 
-    if (recognizerState.value === 'ready') void practice(true);
+    if (recognizerState.value === 'ready') void practice(true, automatic);
   }
 
   /** Release the microphone when the page is hidden, because phones stop capture there. */

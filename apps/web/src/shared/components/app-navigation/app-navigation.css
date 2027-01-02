@@ -5,7 +5,7 @@
   z-index: 10;
   view-transition-name: app-navigation;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   width: min(100%, var(--practice-page-width));
   margin-inline: auto;
   padding: 0.4rem 0 max(0.4rem, env(safe-area-inset-bottom));

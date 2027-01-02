@@ -36,15 +36,16 @@ async function loadAsset(file, baseUrl) {
     throw new Error(`Could not load ${file} (${response.status}).`);
   }
 
-  const compressed = await response.arrayBuffer();
-  let bytes = compressed;
+  const body = new Uint8Array(await response.arrayBuffer());
+  let bytes = body;
 
-  if (file.endsWith('.gz')) {
-    const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
-    bytes = await new Response(stream).arrayBuffer();
+  // HTTP content decoding can already have unpacked a .gz file.
+  if (file.endsWith('.gz') && body[0] === 0x1f && body[1] === 0x8b) {
+    const stream = new Blob([body]).stream().pipeThrough(new DecompressionStream('gzip'));
+    bytes = new Uint8Array(await new Response(stream).arrayBuffer());
   }
 
-  return { bytes: new Uint8Array(bytes), downloadSize: compressed.byteLength };
+  return { bytes, downloadSize: body.byteLength };
 }
 
 /** Initialize the single-threaded TinyASR runtime and its speech detector. */

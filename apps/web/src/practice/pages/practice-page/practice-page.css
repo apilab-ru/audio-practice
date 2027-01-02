@@ -138,6 +138,15 @@
   color: var(--practice-muted);
 }
 
+.shadow-practice-recognition {
+  justify-items: start;
+
+  @media (min-width: 900px) {
+    justify-items: center;
+    text-align: center;
+  }
+}
+
 .shadow-practice-note {
   font-size: 0.8rem;
 }

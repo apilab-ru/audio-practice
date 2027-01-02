@@ -13,6 +13,7 @@ it('keeps the first samples even if they arrive before opening resolves', async 
       return { sampleRate: 16_000, stop };
     },
     wake: vi.fn(),
+    suspend: vi.fn(),
     close: vi.fn(),
   };
   const started = vi.fn((finish: () => void): void => finish());

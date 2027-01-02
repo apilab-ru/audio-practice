@@ -77,6 +77,8 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(fetchCover(request, url.pathname));
   } else if (MODEL_FILES.includes(url.pathname)) {
     event.respondWith(fetchCached(request, MODEL_CACHE, url.pathname, true));
+  } else if (!RELEASE_ASSETS.length && url.pathname === '/speech-recognizer.js') {
+    event.respondWith(fetchShell(request, request));
   } else if (SHELL_FILES.includes(url.pathname)) {
     event.respondWith(fetchCached(request, SHELL_CACHE, url.pathname, true));
   } else if (isShellAsset(url.pathname)) {

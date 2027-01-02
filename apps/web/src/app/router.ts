@@ -3,6 +3,7 @@ import { createRouter, createWebHashHistory, type Router, type RouterHistory } f
 import { CatalogPage } from '../catalog/pages/catalog-page';
 import { SongDetailPage } from '../catalog/pages/song-detail-page';
 import { DownloadsPage } from '../offline/pages/downloads-page';
+import { SettingsPage } from '../settings/pages/settings-page';
 
 const uploadsPage = (): Promise<typeof import('../uploads/pages/uploads-page')> =>
   import('../uploads/pages/uploads-page');
@@ -51,6 +52,7 @@ export function createAppRouter(history: RouterHistory = createWebHashHistory())
         component: () => karaokePage().then(({ KaraokePage }) => KaraokePage),
       },
       { path: '/downloads', name: 'downloads', component: DownloadsPage },
+      { path: '/settings', name: 'settings', component: SettingsPage },
       {
         path: '/lab',
         name: 'audio-lab',

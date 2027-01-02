@@ -171,20 +171,8 @@ watch(phase, async (): Promise<void> => {
           </div>
           <div class="shadow-practice-body">
             <SpokenPhrase :text="cue.text" :words="spokenWords" />
-            <p class="shadow-practice-status" role="status">{{ STATUS[phase] }}</p>
+            <p v-if="canStart" class="shadow-practice-status" role="status">{{ STATUS[phase] }}</p>
             <p v-if="problem" role="alert">{{ problem }}</p>
-
-            <LoadingSkeleton
-              v-if="recognizerState === 'loading'"
-              layout="line"
-              label="Getting speech recognition ready…"
-            />
-            <template v-else-if="recognizerState === 'failed'">
-              <p role="alert">Speech recognition could not be loaded. Check your connection.</p>
-              <button class="practice-button" type="button" @click="prepareRecognizer">
-                Load speech recognition
-              </button>
-            </template>
           </div>
         </section>
 
@@ -199,6 +187,21 @@ watch(phase, async (): Promise<void> => {
             Attempts for this phrase: {{ cueAttempts.length }}. Recognition can mishear words.
           </p>
         </section>
+
+        <div
+          v-if="!canStart"
+          class="practice-panel shadow-practice-panel shadow-practice-recognition"
+        >
+          <p v-if="recognizerState === 'loading'" class="shadow-practice-status" role="status">
+            Getting speech recognition ready…
+          </p>
+          <template v-else>
+            <p role="alert">Speech recognition could not be loaded. Check your connection.</p>
+            <button class="practice-button" type="button" @click="prepareRecognizer">
+              Load speech recognition
+            </button>
+          </template>
+        </div>
 
         <p v-if="!progressSaved" class="practice-panel" role="alert">
           Progress is not being saved in this browser.
