@@ -39,15 +39,15 @@ Keep label text and its input on separate lines. Prettier owns Vue formatting.
 
 ## Local checks
 
-| Check                     | Command                                                                           |
-| ------------------------- | --------------------------------------------------------------------------------- |
-| Format the workspace      | `npm run format`                                                                  |
-| Lint                      | `npm run lint`                                                                    |
-| Lint with automatic fixes | `npm run lint:fix`                                                                |
-| Type check                | `npm exec nx -- run-many -t typecheck`                                            |
-| Web unit tests            | `npm exec nx -- test @audio-practice/web`                                         |
-| API and database tests    | `npm exec nx -- test @audio-practice/api` with `TEST_DATABASE_URL` set            |
-| Production build          | `npm exec nx -- build @audio-practice/web`                                        |
+| Check                     | Command                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------ |
+| Format the workspace      | `npm run format`                                                                     |
+| Lint                      | `npm run lint`                                                                       |
+| Lint with automatic fixes | `npm run lint:fix`                                                                   |
+| Type check                | `npm exec nx -- run-many -t typecheck`                                               |
+| Web unit tests            | `npm exec nx -- test @audio-practice/web`                                            |
+| API and database tests    | `npm exec nx -- test @audio-practice/api` with `TEST_DATABASE_URL` set               |
+| Production build          | `npm exec nx -- build @audio-practice/web`                                           |
 | Chromium browser tests    | `npm exec nx -- e2e @audio-practice/web-e2e` after `npx playwright install chromium` |
 
 Create `.venv` and install `apps/api/requirements-dev.txt` before the API tests.

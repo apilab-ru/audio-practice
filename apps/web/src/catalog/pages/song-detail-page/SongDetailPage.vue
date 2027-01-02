@@ -202,7 +202,7 @@ async function updateOfflineRecording(
             · {{ formatSongDuration(song.durationMs) }}
           </p>
           <p class="song-detail-meta-mobile">
-            <template v-if="song.cueCount">{{ song.cueCount }} timed phrases · </template>
+            <template v-if="song.cueCount">{{ song.cueCount }} timed phrases ·</template>
             English
           </p>
         </div>
