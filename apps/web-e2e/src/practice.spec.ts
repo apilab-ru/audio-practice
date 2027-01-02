@@ -578,7 +578,7 @@ test('plays the clip of a word of the phrase and stops it for a new recording', 
 }) => {
   const clips = ['a', 'b', 'c', 'd'].map((letter) => letter.repeat(32));
   const speech = { heard: 'MORNING BRAIN IS NOW WAITING' };
-  const { server, origin } = await startServer(speech, { '1': [...clips, null] });
+  const { server, origin } = await startServer(speech, lesson.cues, { '1': [...clips, null] });
 
   try {
     await replaceMicrophone(page);

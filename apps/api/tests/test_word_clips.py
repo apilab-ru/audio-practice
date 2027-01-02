@@ -24,7 +24,7 @@ def spoken(monkeypatch):
                 raise SilentWord("Silent")
             return f"clip of {phonemes}".encode()
 
-    monkeypatch.setattr(word_clips, "voice_installed", lambda directory: True)
+    monkeypatch.setattr(word_clips, "missing_voice_parts", lambda directory: [])
     monkeypatch.setattr(word_clips, "load_g2p", lambda: None)
     monkeypatch.setattr(
         word_clips,
@@ -136,6 +136,9 @@ def test_a_broken_voice_pauses_the_clips_and_links_nothing(
         assert not any(session.scalars(select(Subtitles.word_clips)))
 
 
-def test_works_without_the_voice_model(catalog, tmp_path):
+def test_works_without_the_voice_model_and_names_what_is_missing(
+    catalog, tmp_path, caplog
+):
     _, engine, media_root, _ = catalog
     assert not WordClips(sessionmaker(engine), media_root, tmp_path).run_once()
+    assert str(tmp_path / "model.onnx") in caplog.text

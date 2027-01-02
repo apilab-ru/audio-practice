@@ -50,12 +50,13 @@ def save_clip(path: Path, data: bytes) -> None:
             temp_path.unlink(missing_ok=True)
 
 
-def voice_installed(directory: Path) -> bool:
-    files = (MODEL_FILE, VOICE_FILE)
-    packages = ("misaki", "onnxruntime", "spacy")
-    return all((directory / name).is_file() for name in files) and all(
-        find_spec(package) for package in packages
-    )
+def missing_voice_parts(directory: Path) -> list[str]:
+    """List the packages and model files that word clips need and that are not there."""
+    packages = ("misaki", "onnxruntime", "spacy", "en_core_web_sm")
+    files = (directory / MODEL_FILE, directory / VOICE_FILE)
+    return [name for name in packages if not find_spec(name)] + [
+        str(path) for path in files if not path.is_file()
+    ]
 
 
 class WordClips:
@@ -65,14 +66,18 @@ class WordClips:
         self.sessions = sessions
         self.media_root = media_root
         self.voice_root = voice_root
-        self.installed = voice_installed(voice_root)
+        missing = missing_voice_parts(voice_root)
+        self.installed = not missing
         self.g2p: Optional[G2P] = None
         self.voice: Optional[Voice] = None
         self.silent: set[str] = set()
         self.song: Optional[SongWords] = None
         self.retry_at = 0.0
         if not self.installed:
-            LOGGER.info("The voice model is not installed. Songs get no word clips.")
+            LOGGER.warning(
+                "Songs get no word clips. Missing: %s. See docs/DEVELOPMENT.md.",
+                ", ".join(missing),
+            )
 
     def run_once(self) -> bool:
         """Do one step. Return whether there can be more work."""

@@ -1,8 +1,8 @@
 from datetime import datetime, timezone
 
-from audio_practice.models import Genre, Song
+from audio_practice.models import Genre, Song, Subtitles
 from audio_practice.seed import DEMO_MANIFEST, seed_catalog
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 
 def song_ids(response):
@@ -107,3 +107,24 @@ def test_seeding_again_preserves_existing_media_and_subtitles(catalog):
     seed_catalog(DEMO_MANIFEST, db_url, media_root)
     assert set(media_root.iterdir()) == files
     assert client.get("/songs/demo-paper-skies").json() == before
+
+
+def test_replacing_renews_the_recording_and_subtitles_of_an_existing_song(catalog):
+    client, engine, media_root, db_url = catalog
+    with engine.begin() as connection:
+        key = connection.scalar(
+            select(Song.media_key).where(Song.id == "demo-paper-skies")
+        )
+        connection.execute(update(Subtitles).values(text=[], word_clips={"cues": {}}))
+    (media_root / key).write_bytes(b"old recording")
+    files = len(list(media_root.iterdir()))
+
+    seed_catalog(DEMO_MANIFEST, db_url, media_root, replace=True)
+
+    lesson = client.get("/songs/demo-paper-skies").json()
+    assert lesson["cues"][0]["text"] == "Fold the paper along the line."
+    assert lesson["wordClips"] == {}
+    expected = (DEMO_MANIFEST.parent / "paper-skies.mp3").read_bytes()
+    assert client.get("/songs/demo-paper-skies/media/").content == expected
+    assert not (media_root / key).exists()
+    assert len(list(media_root.iterdir())) == files

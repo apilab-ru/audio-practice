@@ -7,7 +7,7 @@ from typing import Optional
 from uuid import uuid4
 
 from pydantic import Field
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from .catalog import media_path
@@ -50,13 +50,17 @@ def copy_media(source: Path, destination: Path) -> None:
             temp_path.unlink(missing_ok=True)
 
 
-def seed_catalog(manifest_path: Path, db_url: str, media_root: Path) -> None:
+def seed_catalog(
+    manifest_path: Path, db_url: str, media_root: Path, replace: bool = False
+) -> None:
+    """Add the songs of a manifest. Replace also renews the recordings of existing songs."""
     manifest_path = manifest_path.resolve()
     manifest = SeedManifest.model_validate_json(
         manifest_path.read_text(encoding="utf-8")
     )
     media_root.mkdir(parents=True, exist_ok=True)
     engine = create_engine(db_url)
+    old_recordings = []
 
     try:
         with engine.begin() as connection:
@@ -106,16 +110,36 @@ def seed_catalog(manifest_path: Path, db_url: str, media_root: Path) -> None:
                     .returning(Song.id)
                 )
                 if created is None:
-                    continue
+                    if not replace:
+                        continue
+
+                    old_key = connection.scalar(
+                        select(Song.media_key).where(Song.id == song.song_id)
+                    )
+                    old_recordings.append(media_root / old_key)
+                    connection.execute(
+                        update(Song)
+                        .where(Song.id == song.song_id)
+                        .values(
+                            media_key=media_key,
+                            media_content_type=song.content_type,
+                            duration_ms=song.duration_ms,
+                        )
+                    )
 
                 copy_media(source, media_root / media_key)
+                text = [cue.model_dump(by_alias=True) for cue in song.cues]
                 connection.execute(
-                    insert(Subtitles).values(
-                        id=str(uuid4()),
-                        song_id=created,
-                        text=[cue.model_dump(by_alias=True) for cue in song.cues],
+                    insert(Subtitles)
+                    .values(id=str(uuid4()), song_id=song.song_id, text=text)
+                    .on_conflict_do_update(
+                        index_elements=[Subtitles.song_id],
+                        set_={"text": text, "word_clips": None},
                     )
                 )
+
+        for recording in old_recordings:
+            recording.unlink(missing_ok=True)
     finally:
         engine.dispose()
 
@@ -123,8 +147,13 @@ def seed_catalog(manifest_path: Path, db_url: str, media_root: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Seed permitted catalog lessons.")
     parser.add_argument("--manifest", type=Path, default=DEMO_MANIFEST)
+    parser.add_argument(
+        "--replace",
+        action="store_true",
+        help="Also replace the recordings and subtitles of existing songs.",
+    )
     args = parser.parse_args()
-    seed_catalog(args.manifest, database_url(), media_directory())
+    seed_catalog(args.manifest, database_url(), media_directory(), args.replace)
 
 
 if __name__ == "__main__":

@@ -54,9 +54,9 @@ Use `npm run dev:api` for the API alone or `npm run dev:web` for the web app alo
 
 Open the web address Vite prints. Vite uses port 4200 and forwards `/api` to port 8000 by default.
 Set `CATALOG_API_ORIGIN` to override that address. The demo entries use original phrases synthesized with
-[Flite 2.2](https://github.com/festvox/flite/tree/v2.2) and its bundled SLT voice. To seed authorized recordings, pass `--manifest` with a JSON file
+[Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and its `af_heart` voice. To seed authorized recordings, pass `--manifest` with a JSON file
 in the format of the [demo manifest](../apps/api/demo/catalog.json). Put the audio
-files beside the manifest. Existing song IDs are skipped. Set `MEDIA_DIRECTORY`
+files beside the manifest. Existing song IDs are skipped. Add `--replace` to renew their recordings and subtitles. Set `MEDIA_DIRECTORY`
 to choose the recording volume. The local default is `tmp/media`.
 
 To run the Vue-only preview, set `VITE_CATALOG_PREVIEW=true` before starting or
@@ -157,8 +157,8 @@ endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC."
 
 The worker says the words of published songs with
 [Kokoro](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX-timestamped).
-This is optional. Without the packages or the model, the worker logs a message and
-songs have no clips. ONNX Runtime needs Python 3.11 to 3.14 in `.venv`.
+This is optional. Without the packages or the model, the worker logs what is missing
+and songs have no clips. ONNX Runtime needs Python 3.11 to 3.14 in `.venv`.
 
 ```sh
 .venv/bin/pip install -r apps/api/requirements-voice.txt
@@ -173,6 +173,9 @@ The model is 326 MB. The clips are in `words/` in `MEDIA_DIRECTORY`, and all son
 share them. When you change the voice or the sound, also change `RECIPE` in
 [word_clips.py](../apps/api/audio_practice/word_clips.py). The worker then makes
 new clips for all songs.
+
+A lesson that is already saved gets its clips when the app next opens online.
+Reload the app after the worker has made them.
 
 ### Timed subtitle providers
 

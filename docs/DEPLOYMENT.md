@@ -59,6 +59,9 @@ Run this command once after the first deployment. It skips existing songs.
 docker compose -f deploy/compose.yaml run --rm api python -m audio_practice.seed
 ```
 
+Add `--replace` to renew the recordings of demo lessons that already exist. Saved
+lessons keep the earlier recording until the learner downloads them again.
+
 ## Back up
 
 These commands write the database and the media to the current directory. Copy
