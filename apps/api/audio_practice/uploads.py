@@ -165,7 +165,9 @@ def store_subtitles(session: Session, song_id: str, cues: list[SubtitleCue]) -> 
     session.execute(
         insert(Subtitles)
         .values(id=str(uuid4()), song_id=song_id, text=text)
-        .on_conflict_do_update(index_elements=[Subtitles.song_id], set_={"text": text})
+        .on_conflict_do_update(
+            index_elements=[Subtitles.song_id], set_={"text": text, "word_clips": None}
+        )
     )
 
 

@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .auth import utc_now
 from .catalog import media_path, published_songs
-from .config import database_url, media_directory
+from .config import database_url, media_directory, voice_directory
 from .contracts import SubtitleCue, validate_cues
 from .discogs import discogs_release, normalized
 from .lrclib import load_lrclib_subtitles
@@ -38,6 +38,7 @@ from .subtitle_provider import (
     matching_recording,
 )
 from .uploads import store_subtitles
+from .word_clips import WordClips
 
 LOGGER = logging.getLogger(__name__)
 LEASE_TIME = timedelta(minutes=2)
@@ -390,13 +391,15 @@ def main() -> None:
         create_engine(database_url(), pool_pre_ping=True, hide_parameters=True)
     )
     media_root = media_directory()
+    word_clips = WordClips(sessions, media_root, voice_directory())
     next_cleanup = utc_now()
     while True:
         try:
             if utc_now() >= next_cleanup:
                 clear_expired_enrichment(sessions)
                 next_cleanup = utc_now() + timedelta(minutes=5)
-            if not run_once(sessions, media_root):
+            # Uploads go first. One call makes one clip, so an upload does not wait long.
+            if not run_once(sessions, media_root) and not word_clips.run_once():
                 sleep(2)
         except Exception:
             LOGGER.exception("The worker could not check for jobs")

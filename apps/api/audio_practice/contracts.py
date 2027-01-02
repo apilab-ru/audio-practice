@@ -59,6 +59,10 @@ class SubtitleCue(CatalogModel):
 class SongDetail(SongSummary):
     media: SongMedia
     cues: list[SubtitleCue]
+    word_clips: dict[str, list[Optional[str]]] = Field(
+        description="Clip IDs by cue ID, one for each word of the cue in order. "
+        "Empty until the clips are ready."
+    )
 
 
 class CatalogError(CatalogModel):

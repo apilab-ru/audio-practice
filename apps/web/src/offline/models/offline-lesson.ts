@@ -3,12 +3,17 @@ import { fromApiSong, type CatalogSong } from '../../catalog/models/catalog-song
 
 export type LessonCue = ApiSubtitleCue;
 
+/** The clip ID of each word by cue ID. A word without a clip has null. */
+export type WordClipIds = ApiSongDetail['wordClips'];
+
 export type OfflineLesson = Pick<
   ApiSongDetail,
   'songId' | 'title' | 'artist' | 'album' | 'genres' | 'durationMs' | 'cues'
 > & {
   /** Missing in lessons saved by earlier versions. */
   coverUrl?: string | null;
+  /** Missing or empty until the server has made the clips. */
+  wordClips?: WordClipIds;
 };
 
 export interface SavedLesson {

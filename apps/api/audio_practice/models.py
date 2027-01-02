@@ -67,6 +67,10 @@ class Subtitles(Base):
         ForeignKey("songs.id", ondelete="CASCADE"), unique=True
     )
     text: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    # The clip of each word by cue ID. Empty until the worker has made the clips.
+    word_clips: Mapped[Optional[dict[str, Any]]] = mapped_column(
+        JSONB(none_as_null=True)
+    )
 
 
 class User(Base):

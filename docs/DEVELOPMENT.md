@@ -32,7 +32,7 @@ changing their environment.
 python3 -m venv .venv
 .venv/bin/pip install -r apps/api/requirements-dev.txt
 npm run db:up
-.venv/bin/alembic -c apps/api/alembic.ini upgrade head
+npm run db:migrate
 PYTHONPATH=apps/api .venv/bin/python -m audio_practice.seed
 ```
 
@@ -40,6 +40,9 @@ PYTHONPATH=apps/api .venv/bin/python -m audio_practice.seed
 first run. It uses a Unix socket on port 55433 and stores data under
 `tmp/dev-db`. Run `npm run db:down` to stop it and keep the data for the next
 run. If you use your own PostgreSQL instance, set `DATABASE_URL` to that database.
+
+Run `npm run db:migrate` again after you get code with a new migration. It applies
+only the missing migrations. Production runs them during each deployment.
 
 With PostgreSQL running, start the API, web app, and upload worker together from the repository root. Install FFmpeg for the worker.
 
@@ -149,6 +152,27 @@ provide SRT when there is no clear match.
 
 "This application uses Discogs’ API but is not affiliated with, sponsored or
 endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC."
+
+### Word clips
+
+The worker says the words of published songs with
+[Kokoro](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX-timestamped).
+This is optional. Without the packages or the model, the worker logs a message and
+songs have no clips. ONNX Runtime needs Python 3.11 to 3.14 in `.venv`.
+
+```sh
+.venv/bin/pip install -r apps/api/requirements-voice.txt
+.venv/bin/pip install --no-deps --ignore-requires-python misaki==0.9.4
+mkdir -p tmp/voice-model
+voice_base='https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX-timestamped/resolve/dd4401a9add81ac692d20e240d22ec9dda82cc29'
+curl --fail --location --retry 2 "$voice_base/onnx/model.onnx" -o tmp/voice-model/model.onnx
+curl --fail --location --retry 2 "$voice_base/voices/af_heart.bin" -o tmp/voice-model/af_heart.bin
+```
+
+The model is 326 MB. The clips are in `words/` in `MEDIA_DIRECTORY`, and all songs
+share them. When you change the voice or the sound, also change `RECIPE` in
+[word_clips.py](../apps/api/audio_practice/word_clips.py). The worker then makes
+new clips for all songs.
 
 ### Timed subtitle providers
 

@@ -10,6 +10,7 @@ import languages from '../../assets/icons/languages.svg';
 import mic from '../../assets/icons/mic.svg';
 import search from '../../assets/icons/search.svg';
 import uploadCloud from '../../assets/icons/upload-cloud.svg';
+import volume from '../../assets/icons/volume.svg';
 import type { AppIconProps, IconName } from './app-icon.models';
 
 const icons: Record<IconName, string> = {
@@ -24,6 +25,7 @@ const icons: Record<IconName, string> = {
   mic,
   search,
   'upload-cloud': uploadCloud,
+  volume,
 };
 
 defineProps<AppIconProps>();

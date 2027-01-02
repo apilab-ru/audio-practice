@@ -1,0 +1,10 @@
+# The worker needs these packages to make word clips. Use Python 3.11 to 3.14.
+# Install misaki separately. See docs/DEVELOPMENT.md.
+addict>=2.4,<3
+espeakng-loader>=0.2.4,<0.3
+num2words>=0.5.14,<0.6
+numpy>=2,<3
+onnxruntime>=1.24,<2
+phonemizer-fork>=3.3.2,<4
+spacy>=3.8,<3.9
+en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl#sha256=1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85

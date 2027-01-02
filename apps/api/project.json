@@ -7,6 +7,10 @@
       "command": ".venv/bin/python -m pytest apps/api",
       "cache": false
     },
+    "migrate": {
+      "command": ".venv/bin/alembic -c apps/api/alembic.ini upgrade head",
+      "cache": false
+    },
     "dev": {
       "command": ".venv/bin/uvicorn --app-dir apps/api audio_practice.main:app --host 127.0.0.1 --port 8000 --reload --reload-dir apps/api",
       "continuous": true,

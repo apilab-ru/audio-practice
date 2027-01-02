@@ -1,9 +1,10 @@
 from os import fstat
 from pathlib import Path
-from typing import BinaryIO, Iterator, Optional
+from typing import Annotated, BinaryIO, Iterator, Optional
 from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Response
+from fastapi import Path as PathParameter
 from fastapi.responses import StreamingResponse
 from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session, sessionmaker
@@ -21,6 +22,7 @@ from .contracts import (
     SubtitleCue,
 )
 from .models import Genre, Song, Subtitles, UserUpload
+from .word_clips import CLIP_ID_PATTERN, clip_path, song_word_clips
 
 NOT_FOUND = {404: {"model": CatalogError}}
 
@@ -156,6 +158,7 @@ def catalog_router(sessions: sessionmaker, media_root: Path) -> APIRouter:
                     url=f"/songs/{quote(song.id, safe='')}/media/",
                 ),
                 cues=[SubtitleCue.model_validate(cue) for cue in subtitles.text],
+                word_clips=song_word_clips(subtitles),
             )
 
     @router.get(
@@ -227,5 +230,29 @@ def catalog_router(sessions: sessionmaker, media_root: Path) -> APIRouter:
                 },
                 background=BackgroundTask(file.close),
             )
+
+    @router.get(
+        "/word-clips/{clipId}/",
+        operation_id="getWordClip",
+        response_class=Response,
+        responses={200: {"content": {"audio/mpeg": {}}}, **NOT_FOUND},
+    )
+    def word_clip(
+        clipId: Annotated[str, PathParameter(pattern=CLIP_ID_PATTERN)],
+    ) -> Response:
+        try:
+            clip = clip_path(media_root, clipId).read_bytes()
+        except FileNotFoundError as error:
+            raise HTTPException(404, "Word clip unavailable") from error
+
+        # A new pronunciation or voice has a new ID, so a clip never changes.
+        return Response(
+            clip,
+            media_type="audio/mpeg",
+            headers={
+                "Cache-Control": "public, max-age=31536000, immutable",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
 
     return router

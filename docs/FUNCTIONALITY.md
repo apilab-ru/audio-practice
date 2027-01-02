@@ -42,7 +42,7 @@ The code owns the exact interfaces. FastAPI generates the OpenAPI schema, and
 
 **OFF-01.** When the app opens online, a service worker stores the app shell and the speech model in the background. All lessons and both modes share the TinyASR model.
 
-**OFF-02.** A download stores the complete recording, the subtitles, and the song details. The lesson shows **Ready offline** only after these files, the app shell, and the speech model are stored. The cover is optional. The app asks the browser to keep this storage.
+**OFF-02.** A download stores the complete recording, the subtitles, and the song details. The lesson shows **Ready offline** only after these files, the app shell, and the speech model are stored. The cover and the [word clips](#12-word-clips) are optional. The app asks the browser to keep this storage.
 
 **OFF-03.** A failed download shows an error and a retry action. A retry keeps the model files that are already stored.
 
@@ -52,9 +52,11 @@ The code owns the exact interfaces. FastAPI generates the OpenAPI schema, and
 
 **OFF-06.** A saved lesson shows its subtitles as an open list that the learner can collapse. The song page marks the phrase where the learner stopped. Selecting a line opens it in Shadow and Repeat.
 
-**OFF-07.** Removing a download deletes the recording, subtitles, and cover from the device. It keeps the practice progress and the shared model.
+**OFF-07.** Removing a download deletes the recording, subtitles, and cover from the device. It keeps the practice progress, the shared model, and the shared word clips.
 
 **OFF-08.** A saved copy stays on the device after the song is withdrawn from the catalog.
+
+**OFF-09.** A download also stores the word clips of the lesson. Lessons share the clips, so the app downloads only the clips that the device does not have. When the app opens online, it adds missing clips to the saved lessons in the background. This also applies to lessons from earlier versions.
 
 ## 5. Shadow and Repeat
 
@@ -75,7 +77,7 @@ The code owns the exact interfaces. FastAPI generates the OpenAPI schema, and
 
 **SHD-05.** **Try again** records another attempt without playback. **Replay phrase** discards the current recording, plays the phrase, and records again. **Next phrase** or **Skip** starts the next phrase at once. The last phrase offers **Start over**.
 
-**SHD-06.** Before playback, the app waits until the microphone has been closed for one second. Bluetooth headphones need this time to return to stereo.
+**SHD-06.** Before it plays a phrase, the app waits until the microphone has been closed for one second. Bluetooth headphones need this time to return to stereo.
 
 **SHD-07.** If no words are recognized, the app asks the learner to try again and does not save an attempt.
 
@@ -84,6 +86,8 @@ The code owns the exact interfaces. FastAPI generates the OpenAPI schema, and
 **SHD-09.** The device stores the attempts and the current phrase. After a reload, the lesson opens at that phrase and waits for a tap. If the browser refuses to store progress, practice continues and a message tells the learner.
 
 **SHD-10.** On a computer, Space starts or ends a recording, R replays the phrase, and the right arrow opens the next phrase.
+
+**SHD-11.** In the result, the learner can select a word of the phrase to hear its [clip](#12-word-clips). This works for matched, different, and missing words, and without a network. A word without a clip is plain text. A new word, a new recording, or another phrase stops the clip.
 
 ## 6. Karaoke
 
@@ -205,3 +209,15 @@ The code owns the exact interfaces. FastAPI generates the OpenAPI schema, and
 **PRIV-05.** Production records 10% of traces. Other environments record all traces. Requests to other services do not contain trace headers.
 
 **PRIV-06.** Sentry receives a session recording only when an error occurs. The recording masks text and input and blocks media. It stops while the address contains search text.
+
+## 12. Word clips
+
+**CLIP-01.** A word clip is a short MP3 file in which a synthetic voice says one word. The worker makes the clips with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) after a song is published. Publication does not wait for the clips.
+
+**CLIP-02.** The phrase decides the pronunciation. For example, `lives` sounds different in `he lives` and `a thousand lives`. Words are spoken with their full stress, except short forms such as `a` and `the`.
+
+**CLIP-03.** The server keeps one clip for each pronunciation and uses it in all songs. It makes a clip only when no song has needed that pronunciation before. Deleting a song does not delete clips.
+
+**CLIP-04.** The worker also makes clips for songs that were published earlier. Uploads that wait for processing have priority.
+
+**CLIP-05.** If the worker cannot say a word, that word has no clip. If the voice model is not installed, songs have no clips and the rest of the app works as usual.

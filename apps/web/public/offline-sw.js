@@ -18,6 +18,10 @@ const MODEL_FILES = [
   '/tinyasr-model/silero_vad.onnx.gz',
 ];
 const LESSON_CACHE = 'audio-practice-lessons-v1';
+// Lessons share these clips, so removing a lesson keeps them.
+const WORD_CACHE = 'audio-practice-words-v1';
+const WORD_CLIP_PATH = '/api/word-clips/';
+const WORD_DOWNLOADS = 6;
 const LESSON_PATH = '/__offline/lesson/';
 const MEDIA_PATH = '/__offline/media/';
 const COVER_ROUTE = /^\/api\/songs\/([^/]+)\/cover\/$/;
@@ -75,6 +79,8 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(fetchCached(request, SHELL_CACHE, '/'));
   } else if (COVER_ROUTE.test(url.pathname)) {
     event.respondWith(fetchCover(request, url.pathname));
+  } else if (url.pathname.startsWith(WORD_CLIP_PATH)) {
+    event.respondWith(fetchCached(request, WORD_CACHE, url.pathname, true));
   } else if (MODEL_FILES.includes(url.pathname)) {
     event.respondWith(fetchCached(request, MODEL_CACHE, url.pathname, true));
   } else if (SHELL_FILES.includes(url.pathname)) {
@@ -186,6 +192,62 @@ async function downloadModel() {
   }
 }
 
+/** Store the word clips that no saved lesson has needed yet. The lesson works without them. */
+async function saveWordClips(wordClips = {}) {
+  const cache = await caches.open(WORD_CACHE);
+  const clips = [...new Set(Object.values(wordClips).flat())].filter(Boolean);
+  const downloadNext = async () => {
+    for (let clip = clips.pop(); clip; clip = clips.pop()) {
+      const path = WORD_CLIP_PATH + clip + '/';
+
+      try {
+        if (await cache.match(path, { ignoreVary: true })) continue;
+
+        const response = await fetch(path);
+        if (response.status === 200) await cache.put(path, response);
+      } catch {
+        // The next time the app opens online, it tries again.
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: WORD_DOWNLOADS }, downloadNext));
+}
+
+/** Get the clip list of a lesson that was saved before its clips were ready. */
+async function updateWordClips(cache, id) {
+  const detail = await fetch('/api/songs/' + encodeURIComponent(id), { cache: 'no-store' });
+  if (!detail.ok || changingLessons.has(id)) return undefined;
+
+  const { cues, wordClips } = await detail.json();
+  changingLessons.add(id);
+  try {
+    const record = await lessonRecord(cache, id);
+    // The clips follow the words of the cues, so they fit only the same subtitles.
+    if (!record || JSON.stringify(cues) !== JSON.stringify(record.lesson.cues)) return undefined;
+
+    const lesson = { ...record.lesson, wordClips };
+    await cache.put(LESSON_PATH + encodeURIComponent(id), Response.json({ ...record, lesson }));
+    return wordClips;
+  } finally {
+    changingLessons.delete(id);
+  }
+}
+
+/** Add missing word clips to all saved lessons. */
+async function completeWordClips() {
+  const cache = await caches.open(LESSON_CACHE);
+  for (const { lesson } of await listLessons()) {
+    try {
+      const isListed = Object.keys(lesson.wordClips ?? {}).length > 0;
+      await saveWordClips(
+        isListed ? lesson.wordClips : await updateWordClips(cache, lesson.songId),
+      );
+    } catch {
+      // One unavailable lesson must not stop the others.
+    }
+  }
+}
+
 /** Read the index entry for a previously saved lesson. */
 async function lessonRecord(cache, id) {
   const response = await cache.match(LESSON_PATH + encodeURIComponent(id));
@@ -236,7 +298,7 @@ async function saveLesson(id, shellUrls) {
     const detail = await fetch(path, { cache: 'no-store' });
     if (!detail.ok) throw new Error('Could not load the lesson. Try again.');
 
-    const { songId, title, artist, album, genres, durationMs, coverUrl, media, cues } =
+    const { songId, title, artist, album, genres, durationMs, coverUrl, media, cues, wordClips } =
       await detail.json();
     if (songId !== id || media.kind !== 'audio' || media.url !== path.slice(4) + '/media/') {
       throw new Error('This lesson has an invalid recording.');
@@ -250,10 +312,20 @@ async function saveLesson(id, shellUrls) {
     const audio = await response.blob();
     if (!audio.size) throw new Error('The recording is empty. Try again.');
 
-    await Promise.all([warmModel(), warmShell(shellUrls)]);
+    await Promise.all([warmModel(), warmShell(shellUrls), saveWordClips(wordClips)]);
 
     const previous = await lessonRecord(cache, id);
-    const lesson = { songId, title, artist, album, genres, durationMs, coverUrl, cues };
+    const lesson = {
+      songId,
+      title,
+      artist,
+      album,
+      genres,
+      durationMs,
+      coverUrl,
+      cues,
+      wordClips,
+    };
     await cache.put(mediaKey, new Response(audio));
     try {
       await cache.put(LESSON_PATH + encodeURIComponent(id), Response.json({ lesson, mediaKey }));
@@ -309,7 +381,8 @@ async function handleMessage(message) {
     case 'open':
       return openLesson(message.id, message.includeAudio);
     case 'prepare':
-      return Promise.all([warmModel(), warmShell(message.shellUrls)]);
+      await Promise.all([warmModel(), warmShell(message.shellUrls)]);
+      return completeWordClips();
     case 'save-ready-lesson':
       return saveLesson(message.id, message.shellUrls);
     case 'remove':

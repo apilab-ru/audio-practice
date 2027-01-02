@@ -9,7 +9,8 @@ export type IconName =
   | 'languages'
   | 'mic'
   | 'search'
-  | 'upload-cloud';
+  | 'upload-cloud'
+  | 'volume';
 
 export interface AppIconProps {
   name: IconName;
